@@ -6,6 +6,13 @@ import { getSearchLandingCopy } from '@/lib/seoContent';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import SpaceCard from '@/components/spaces/SpaceCard';
 
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'החדשים ביותר' },
+  { value: 'price_asc', label: 'מחיר: מהנמוך לגבוה' },
+  { value: 'price_desc', label: 'מחיר: מהגבוה לנמוך' },
+  { value: 'guests_desc', label: 'תפוסה: מהגדולה לקטנה' },
+];
+
 export default function SearchPage() {
   const [user, setUser] = useState(null);
   const [spaces, setSpaces] = useState([]);
@@ -16,8 +23,9 @@ export default function SearchPage() {
   const [city, setCity] = useState(params.get('city') || '');
   const [category, setCategory] = useState(params.get('category') || '');
   const [query, setQuery] = useState(params.get('q') || '');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [minGuests, setMinGuests] = useState('');
+  const [maxPrice, setMaxPrice] = useState(params.get('maxPrice') || '');
+  const [minGuests, setMinGuests] = useState(params.get('minGuests') || '');
+  const [sort, setSort] = useState(params.get('sort') || 'newest');
   const [fallbackSpaces, setFallbackSpaces] = useState([]);
   const [fallbackLabel, setFallbackLabel] = useState('');
 
@@ -31,6 +39,20 @@ export default function SearchPage() {
   useEffect(() => {
     doSearch();
   }, [city, category]);
+
+  // Keep the URL in sync with the active filters, so a search can be
+  // shared, bookmarked and restored from a link.
+  useEffect(() => {
+    const p = new URLSearchParams();
+    if (city) p.set('city', city);
+    if (category) p.set('category', category);
+    if (query) p.set('q', query);
+    if (maxPrice) p.set('maxPrice', maxPrice);
+    if (minGuests) p.set('minGuests', minGuests);
+    if (sort && sort !== 'newest') p.set('sort', sort);
+    const qs = p.toString();
+    window.history.replaceState(null, '', qs ? `/search?${qs}` : '/search');
+  }, [city, category, query, maxPrice, minGuests, sort]);
 
   const doSearch = async () => {
     setLoading(true);
@@ -97,9 +119,17 @@ export default function SearchPage() {
     setQuery('');
     setMaxPrice('');
     setMinGuests('');
+    setSort('newest');
   };
 
   const activeFilterCount = [city, category, query, maxPrice, minGuests].filter(Boolean).length;
+
+  const sortedSpaces = [...spaces].sort((a, b) => {
+    if (sort === 'price_asc') return (a.starting_price || 0) - (b.starting_price || 0);
+    if (sort === 'price_desc') return (b.starting_price || 0) - (a.starting_price || 0);
+    if (sort === 'guests_desc') return (b.max_guests || 0) - (a.max_guests || 0);
+    return 0; // newest — the server already returns -created_date order
+  });
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6">
@@ -215,10 +245,16 @@ export default function SearchPage() {
       </div>
 
       {/* Results */}
-      <div className="mb-4">
+      <div className="mb-4 flex items-center justify-between gap-3 flex-wrap">
         <p className="text-sm" style={{ color: 'var(--brand-muted-foreground)' }}>
           {loading ? 'מחפש...' : `${spaces.length} תוצאות`}
         </p>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          מיון:
+          <select value={sort} onChange={e => setSort(e.target.value)} className="if-field-input" style={{ minHeight: 40, width: 'auto' }}>
+            {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
       </div>
 
       {loading ? (
@@ -244,7 +280,7 @@ export default function SearchPage() {
         </>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {spaces.map(s => <SpaceCard key={s.id} space={s} user={user} />)}
+          {sortedSpaces.map(s => <SpaceCard key={s.id} space={s} user={user} />)}
         </div>
       )}
     </div>
