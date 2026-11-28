@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Mail, Lock, Loader2, MailCheck } from "lucide-react";
+import { UserPlus, Mail, Lock, Loader2, MailCheck, User } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { safeReturnTo } from "@/lib/authReturnTo";
@@ -12,9 +12,11 @@ import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 export default function Register() {
   useDocumentMeta({ noindex: true });
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -23,15 +25,19 @@ export default function Register() {
     e.preventDefault();
     setError("");
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setError("הסיסמאות אינן תואמות");
+      return;
+    }
+    if (!acceptedTerms) {
+      setError("יש לאשר את תנאי השימוש ומדיניות הפרטיות כדי להירשם");
       return;
     }
     setLoading(true);
     try {
-      await base44.auth.register({ email, password });
+      await base44.auth.register({ email, password, full_name: fullName.trim() });
       setSubmitted(true);
     } catch (err) {
-      setError(err.message || "Registration failed");
+      setError(err.message || "ההרשמה נכשלה");
     } finally {
       setLoading(false);
     }
@@ -45,16 +51,16 @@ export default function Register() {
     return (
       <AuthLayout
         icon={MailCheck}
-        title="Check your email"
-        subtitle={`We sent a confirmation link to ${email}`}
+        title="בדקו את הדוא\"ל"
+        subtitle={`שלחנו קישור אישור ל-${email}`}
         footer={
           <Link to="/login" className="text-primary font-medium hover:underline">
-            Back to log in
+            חזרה להתחברות
           </Link>
         }
       >
         <p className="text-sm text-foreground text-center">
-          Click the link in that email to confirm your account, then log in.
+          לחצו על הקישור בדוא"ל כדי לאשר את החשבון, ואז התחברו.
         </p>
       </AuthLayout>
     );
@@ -63,16 +69,16 @@ export default function Register() {
   return (
     <AuthLayout
       icon={UserPlus}
-      title="Create your account"
-      subtitle="Sign up to get started"
+      title="יצירת חשבון"
+      subtitle="הירשמו כדי להתחיל"
       footer={
         <>
-          Already have an account?{" "}
+          כבר יש לכם חשבון?{" "}
           <Link
             to={"/login" + (safeReturnTo() !== "/" ? "?returnTo=" + encodeURIComponent(safeReturnTo()) : "")}
             className="text-primary font-medium hover:underline"
           >
-            Log in
+            התחברות
           </Link>
         </>
       }
@@ -82,16 +88,19 @@ export default function Register() {
         className="w-full h-12 text-sm font-medium mb-6"
         onClick={handleGoogle}
       >
-        <GoogleIcon className="w-5 h-5 mr-2" />
-        Continue with Google
+        <GoogleIcon className="w-5 h-5 ml-2" />
+        המשך עם Google
       </Button>
+      <p className="text-xs text-center text-muted-foreground -mt-3 mb-6">
+        בהמשך עם Google אתם מסכימים ל<Link to="/terms" className="text-primary hover:underline">תנאי השימוש</Link> ול<Link to="/privacy" className="text-primary hover:underline">מדיניות הפרטיות</Link>
+      </p>
 
       <div className="relative mb-6">
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t border-border" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-card px-3 text-muted-foreground">or</span>
+          <span className="bg-card px-3 text-muted-foreground">או</span>
         </div>
       </div>
 
@@ -103,9 +112,25 @@ export default function Register() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="fullName">שם מלא</Label>
           <div className="relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+            <User className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+            <Input
+              id="fullName"
+              type="text"
+              autoComplete="name"
+              placeholder="השם שלכם"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="pr-10 h-12"
+              required
+            />
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="email">דוא"ל</Label>
+          <div className="relative">
+            <Mail className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               id="email"
               type="email"
@@ -114,15 +139,15 @@ export default function Register() {
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="pl-10 h-12"
+              className="pr-10 h-12"
               required
             />
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">סיסמה</Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+            <Lock className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               id="password"
               type="password"
@@ -130,15 +155,15 @@ export default function Register() {
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="pl-10 h-12"
+              className="pr-10 h-12"
               required
             />
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="confirm">Confirm Password</Label>
+          <Label htmlFor="confirm">אימות סיסמה</Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+            <Lock className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               id="confirm"
               type="password"
@@ -146,19 +171,30 @@ export default function Register() {
               placeholder="••••••••"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="pl-10 h-12"
+              className="pr-10 h-12"
               required
             />
           </div>
         </div>
+        <label className="flex items-start gap-2 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            checked={acceptedTerms}
+            onChange={(e) => setAcceptedTerms(e.target.checked)}
+            className="mt-1 shrink-0"
+          />
+          <span>
+            אני מסכים/ה ל<Link to="/terms" className="text-primary hover:underline">תנאי השימוש</Link> ול<Link to="/privacy" className="text-primary hover:underline">מדיניות הפרטיות</Link> של PopSpot
+          </span>
+        </label>
         <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
           {loading ? (
             <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Creating account...
+              <Loader2 className="w-4 h-4 ml-2 animate-spin" />
+              יוצר חשבון...
             </>
           ) : (
-            "Create account"
+            "יצירת חשבון"
           )}
         </Button>
       </form>
