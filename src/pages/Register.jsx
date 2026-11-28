@@ -51,7 +51,7 @@ export default function Register() {
     return (
       <AuthLayout
         icon={MailCheck}
-        title="בדקו את הדוא\"ל"
+        title="בדקו את המייל"
         subtitle={`שלחנו קישור אישור ל-${email}`}
         footer={
           <Link to="/login" className="text-primary font-medium hover:underline">
