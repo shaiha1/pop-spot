@@ -138,6 +138,9 @@ export default function SearchPage() {
         <div className="mb-6">
           <h1 className="font-heading font-bold text-2xl mb-1">{landingCopy.title.replace(' | PopSpot', '')}</h1>
           <p style={{ color: 'var(--brand-muted-foreground)' }}>{landingCopy.intro}</p>
+          {landingCopy.details && (
+            <p className="text-sm mt-2" style={{ color: 'var(--brand-muted-foreground)' }}>{landingCopy.details}</p>
+          )}
         </div>
       )}
 
