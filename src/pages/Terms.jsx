@@ -2,7 +2,7 @@ import React from 'react';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
 // תנאי שימוש בעברית. טיוטה שהוכנה ב־28 בנובמבר 2026, לא ייעוץ משפטי.
-// פרטי המפעיל מסומנים ב־[להשלים] ויש למלא אותם לפני הפרסום הסופי.
+// פרטי המפעיל מולאו ב־30 בנובמבר 2026 לפי הפרטים שמסר ירין.
 // "אין עמלה כרגע" מבוסס על קוד האתר (src/lib/pricing.js): אין עמלת פלטפורמה,
 // והתשלום מתבצע ישירות מול בעל המקום. מדיניות הביטול מבוססת על מה שכבר
 // כתוב באתר: כל מארח קובע מדיניות משלו (גמישה / בינונית / מחמירה).
@@ -17,7 +17,7 @@ export default function Terms() {
       <span className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--brand-primary)' }}>PopSpot</span>
       <h1 className="font-bold text-3xl mt-1 mb-2">תנאי שימוש</h1>
       <p className="text-sm mb-8" style={{ color: 'var(--brand-muted-foreground)' }}>
-        תאריך עדכון אחרון: 28 בנובמבר 2026. מסמך זה הוא טיוטה ואינו ייעוץ משפטי — יש להשלים את הסעיפים המסומנים ב־[להשלים] ולבקש בדיקה של עורך דין אם יש ספק.
+        תאריך עדכון אחרון: 30 בנובמבר 2026. מסמך זה הוא טיוטה ואינו ייעוץ משפטי — מומלץ לבקש בדיקה של עורך דין אם יש ספק.
       </p>
 
       <section className="mb-6">
@@ -87,7 +87,7 @@ export default function Terms() {
       <section className="mb-6">
         <h2 className="font-bold text-xl mb-2">10. יצירת קשר</h2>
         <p>שאלות: info@popspot.co.il.</p>
-        <p>מפעיל האתר: [להשלים: שם, ח.פ. / ת.ז., כתובת].</p>
+        <p>מפעיל האתר: שי חיים, ת.ז. 043400381, כתובת: בר כוכבא 39, הרצליה, טלפון: 052-6001940.</p>
       </section>
     </div>
   );
