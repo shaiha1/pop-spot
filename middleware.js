@@ -208,10 +208,10 @@ async function renderSitemap(origin) {
   });
 
   const urls = [
-    ...staticUrls.map((p) => `<url><loc>${origin}${p}</loc></url>`),
-    ...comboUrls.map((p) => `<url><loc>${origin}${p}</loc></url>`),
+    ...staticUrls.map((p) => `<url><loc>${escapeHtml(origin + p)}</loc></url>`),
+    ...comboUrls.map((p) => `<url><loc>${escapeHtml(origin + p)}</loc></url>`),
     ...spaces.map((s) =>
-      `<url><loc>${origin}/space/${s.slug || s.id}</loc><lastmod>${new Date(s.created_date).toISOString()}</lastmod></url>`
+      `<url><loc>${escapeHtml(origin + '/space/' + (s.slug || s.id))}</loc><lastmod>${new Date(s.created_date).toISOString()}</lastmod></url>`
     ),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`;
