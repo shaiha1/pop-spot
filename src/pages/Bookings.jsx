@@ -5,6 +5,7 @@ import { CalendarDays } from 'lucide-react';
 import { Image } from '@/components/ui/image';
 import { ACTIVITIES, BOOKING_STATUSES } from '@/lib/constants';
 import { formatPrice } from '@/lib/pricing';
+import { formatDateIL } from '@/lib/utils';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
 export default function Bookings() {
@@ -81,7 +82,7 @@ export default function Bookings() {
                     {ACTIVITIES[b.activity]?.emoji} {ACTIVITIES[b.activity]?.label}
                   </p>
                   <p className="text-sm" style={{ color: 'var(--brand-muted-foreground)' }}>
-                    {b.date} · {b.start_time}–{b.end_time}
+                    {formatDateIL(b.date)} · {b.start_time}–{b.end_time}
                   </p>
                   <p className="font-bold mt-1">{formatPrice(b.total)}</p>
                 </div>

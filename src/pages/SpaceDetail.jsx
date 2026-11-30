@@ -81,6 +81,13 @@ export default function SpaceDetail() {
   const images = space.images || [];
   const nextImage = () => setCurrentImage(i => (i + 1) % images.length);
   const prevImage = () => setCurrentImage(i => (i - 1 + images.length) % images.length);
+  // Capacity is per-activity: the header shows the highest per-activity
+  // capacity, matching the card and the per-activity pricing table below.
+  const activityGuests = (space.activity_pricing || [])
+    .map((p) => p.max_guests).filter((n) => n > 0);
+  const maxGuests = activityGuests.length
+    ? Math.max(...activityGuests)
+    : space.max_guests;
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6">
@@ -132,7 +139,7 @@ export default function SpaceDetail() {
                 </span>
               )}
               <span className="flex items-center gap-1" style={{ color: 'var(--brand-muted-foreground)' }}>
-                <Users size={16} /> עד {space.max_guests} אנשים
+                <Users size={16} /> עד {maxGuests} אנשים
               </span>
               {space.category && CATEGORIES[space.category] && (
                 <span className="if-badge-neutral">{CATEGORIES[space.category].emoji} {CATEGORIES[space.category].label}</span>
@@ -155,7 +162,9 @@ export default function SpaceDetail() {
             )}
           </div>
 
-          {/* Description */}
+          {/* Description — rendered in full; the truncated descriptions
+              seen on the live site live in the database rows, not here.
+              See supabase/fix_truncated_descriptions.sql. */}
           <div>
             <h2 className="font-bold text-xl mb-3">על המקום</h2>
             <p style={{ color: 'var(--brand-text)', whiteSpace: 'pre-line' }}>{space.description}</p>
@@ -180,6 +189,9 @@ export default function SpaceDetail() {
           {space.activity_pricing?.length > 0 && (
             <div>
               <h2 className="font-bold text-xl mb-3">מחיר לפי שימוש</h2>
+              <p className="text-sm mb-2" style={{ color: 'var(--brand-muted-foreground)' }}>
+                המחיר והתפוסה משתנים לפי סוג הפעילות — המחיר בכרטיס המקום הוא המחיר הנמוך ביותר מבין הפעילויות.
+              </p>
               <div className="space-y-2">
                 {space.activity_pricing.map((ap, i) => {
                   const unit = PRICING_UNITS[ap.pricing_unit || 'hour'];

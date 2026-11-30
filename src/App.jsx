@@ -29,6 +29,8 @@ import CreateSpace from '@/pages/host/CreateSpace';
 import EditSpace from '@/pages/host/EditSpace';
 import AdminPanel from '@/pages/admin/AdminPanel';
 import FAQ from '@/pages/FAQ';
+import Privacy from '@/pages/Privacy';
+import Terms from '@/pages/Terms';
 import SpaceRequests from '@/pages/SpaceRequests';
 import SpaceRequestNew from '@/pages/SpaceRequestNew';
 import SpaceRequestDetail from '@/pages/SpaceRequestDetail';
@@ -56,6 +58,8 @@ const AuthenticatedApp = () => {
         <Route path="/" element={<Home />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/faq" element={<FAQ />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
         <Route path="/space/:slug" element={<SpaceDetail />} />
         <Route path="/favorites" element={<Favorites />} />
         <Route path="/bookings" element={<Bookings />} />

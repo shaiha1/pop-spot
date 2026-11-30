@@ -144,11 +144,16 @@ export const base44 = {
       });
     },
 
-    async register({ email, password }) {
+    async register({ email, password, full_name }) {
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: window.location.origin + '/login' },
+        options: {
+          emailRedirectTo: window.location.origin + '/login',
+          // Stored as user_metadata so handle_new_user() in
+          // supabase/schema.sql copies it into the profile row.
+          data: full_name ? { full_name } : undefined,
+        },
       });
       if (error) throw authError(error.message, error.status || 400);
       return { sent: true };

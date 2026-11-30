@@ -1,9 +1,16 @@
 import React from "react";
+import { Link } from "react-router-dom";
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div dir="rtl" className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md">
+        <div className="text-center mb-6">
+          <Link to="/" className="font-heading font-bold text-2xl tracking-wider" style={{ color: 'var(--brand-primary)' }}>
+            POPSPOT
+          </Link>
+          <p className="text-sm text-muted-foreground mt-1">השכרת מקומות לפי שעה בישראל</p>
+        </div>
         <div className="text-center mb-10">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary mb-4">
             <Icon className="w-7 h-7 text-primary-foreground" aria-hidden="true" />
