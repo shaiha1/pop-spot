@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Search, ChevronLeft, SlidersHorizontal, MapPin, Sparkles } from 'lucide-react';
 import { CATEGORIES, PRIMARY_CATEGORIES, SECONDARY_CATEGORIES, CITIES } from '@/lib/constants';
+import { HOME_HOURLY_RENTAL } from '@/lib/seoContent';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import SpaceCard from '@/components/spaces/SpaceCard';
 
@@ -15,7 +16,7 @@ export default function Home() {
 
   useDocumentMeta({
     title: 'POPSPOT | השכרת מקומות לפי שעה',
-    description: 'מצאו והזמינו מקומות פרטיים לפי שעה - בריכות, אירועים, סטודיו לצילום ועוד. Airbnb לפי שעות.',
+    description: 'השכרת מקומות לפי שעה בישראל — מצאו והזמינו סטודיו, בריכה פרטית, אולם אירועים, וילה או גג לפי שעה או ליום. מחיר שקוף לשעה, בלי התחייבות חודשית.',
   });
 
   useEffect(() => {
@@ -339,6 +340,25 @@ export default function Home() {
           </section>
         }
       </div>
+
+      {/* Hourly rental — shared copy with the bot snapshot (see seoContent.js) */}
+      <section className="max-w-5xl mx-auto px-4 mb-14">
+        <h2 className="font-heading font-bold text-3xl mb-4">{HOME_HOURLY_RENTAL.heading}</h2>
+        {HOME_HOURLY_RENTAL.paragraphs.map((p) => (
+          <p key={p.slice(0, 24)} className="mb-3" style={{ color: 'var(--brand-muted-foreground)' }}>{p}</p>
+        ))}
+        <nav className="flex flex-wrap gap-2 mt-4">
+          {HOME_HOURLY_RENTAL.categoryKeys.map((key) => (
+            <Link
+              key={key}
+              to={`/search?category=${key}`}
+              className="text-sm font-semibold px-3 py-1.5 rounded-full"
+              style={{ background: 'var(--brand-muted)', color: 'var(--brand-text)' }}>
+              {CATEGORIES[key]?.label || key} להשכרה לפי שעה
+            </Link>
+          ))}
+        </nav>
+      </section>
 
       {/* Space Request CTA */}
       <section className="max-w-5xl mx-auto px-4 mb-10">
