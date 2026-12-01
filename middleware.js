@@ -21,7 +21,7 @@
 // city x category combinations that actually have listings.
 
 import { CATEGORIES, CITIES } from './src/lib/constants.js';
-import { getSearchLandingCopy, FAQ_ITEMS } from './src/lib/seoContent.js';
+import { getSearchLandingCopy, FAQ_ITEMS, HOME_HOURLY_RENTAL } from './src/lib/seoContent.js';
 
 export const config = {
   matcher: ['/((?!assets/).*)'],
@@ -130,7 +130,7 @@ ${space.review_count > 0 ? `<p>דירוג: ${escapeHtml(space.avg_rating)}/5 (${
 async function renderHomeSnapshot(origin) {
   const spaces = await supabaseSelect('spaces?select=title,slug,id,city,category,starting_price&status=eq.active&order=created_date.desc&limit=20') || [];
   const title = 'POPSPOT | השכרת מקומות לפי שעה';
-  const description = 'מצאו והזמינו מקומות פרטיים לפי שעה בישראל — בריכות, אולמות לאירועים, סטודיו לצילום, וילות ועוד. מחיר שקוף, ללא התחייבות חודשית.';
+  const description = 'השכרת מקומות לפי שעה בישראל — מצאו והזמינו סטודיו, בריכה פרטית, אולם אירועים, וילה או גג לפי שעה או ליום. מחיר שקוף לשעה, בלי התחייבות חודשית.';
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -156,8 +156,19 @@ async function renderHomeSnapshot(origin) {
     `<li><a href="${origin}/space/${escapeHtml(s.slug || s.id)}">${escapeHtml(s.title)}</a> — ${escapeHtml(s.city)}${s.starting_price ? `, החל מ-₪${escapeHtml(s.starting_price)} לשעה` : ''}</li>`
   ).join('\n');
 
+  // Same "hourly rental" section as the real homepage (HOME_HOURLY_RENTAL is
+  // the single source of truth) so bots see the same content users see.
+  const hourlyCategoryLinks = HOME_HOURLY_RENTAL.categoryKeys.map((key) => {
+    const label = CATEGORIES[key]?.label || key;
+    const href = `${origin}/search?category=${encodeURIComponent(key)}`;
+    return `<li><a href="${escapeHtml(href)}">${escapeHtml(label)} להשכרה לפי שעה</a></li>`;
+  }).join('\n');
+
   const bodyHtml = `<h1>מה תרצו לשכור היום?</h1>
 <p>מצאו את המקום המדויק — לפי שעה, יום או כמה שתצטרכו</p>
+<h2>${escapeHtml(HOME_HOURLY_RENTAL.heading)}</h2>
+${HOME_HOURLY_RENTAL.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')}
+<ul>${hourlyCategoryLinks}</ul>
 <h2>מקומות פופולריים</h2>
 <ul>${listingLinks}</ul>
 <h2>חיפוש לפי עיר וקטגוריה</h2>
@@ -278,8 +289,19 @@ async function renderSitemap(origin) {
     return `/search?category=${encodeURIComponent(category)}&city=${encodeURIComponent(city)}`;
   });
 
+  // Bare category landing pages — each has unique landing copy
+  // (getSearchLandingCopy) and a bot snapshot (renderSearchSnapshot), so
+  // they are real indexable pages. Derived from CATEGORIES, excluding
+  // parking: it is a hidden, non-rentable-space entry, not a category page.
+  // This is also how Google discovers the rooftop landing page, which has
+  // no listings yet and therefore no city x category combo URLs.
+  const categoryUrls = Object.keys(CATEGORIES)
+    .filter((key) => !CATEGORIES[key].hidden)
+    .map((key) => `/search?category=${encodeURIComponent(key)}`);
+
   const urls = [
     ...staticUrls.map((p) => `<url><loc>${escapeHtml(origin + p)}</loc></url>`),
+    ...categoryUrls.map((p) => `<url><loc>${escapeHtml(origin + p)}</loc></url>`),
     ...comboUrls.map((p) => `<url><loc>${escapeHtml(origin + p)}</loc></url>`),
     ...spaces.map((s) =>
       `<url><loc>${escapeHtml(origin + '/space/' + (s.slug || s.id))}</loc><lastmod>${new Date(s.created_date).toISOString()}</lastmod></url>`
