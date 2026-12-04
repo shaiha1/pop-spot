@@ -21,6 +21,7 @@
 // city x category combinations that actually have listings.
 
 import { CATEGORIES, CITIES } from './src/lib/constants.js';
+import { DEMO_NOTICE, getDemoSpace } from './src/lib/demoSpaces.js';
 import { getSearchLandingCopy, FAQ_ITEMS, HOME_HOURLY_RENTAL } from './src/lib/seoContent.js';
 
 export const config = {
@@ -54,7 +55,7 @@ async function supabaseSelect(path) {
   return res.json();
 }
 
-function htmlShell({ title, description, canonical, ogImage, jsonLd, bodyHtml }) {
+function htmlShell({ title, description, canonical, ogImage, jsonLd, bodyHtml, noindex }) {
   return `<!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -62,6 +63,7 @@ function htmlShell({ title, description, canonical, ogImage, jsonLd, bodyHtml })
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}" />
+${noindex ? '<meta name="robots" content="noindex, follow" />' : ''}
 ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}" />` : ''}
 <meta property="og:title" content="${escapeHtml(title)}" />
 <meta property="og:description" content="${escapeHtml(description)}" />
@@ -83,7 +85,21 @@ async function renderSpaceSnapshot(slugOrId, origin) {
   const space = rows && rows[0];
   if (!space) return null;
 
-  const url = `${origin}/space/${space.slug || space.id}`;
+  const url = `${origin}/space/${encodeURIComponent(space.slug || space.id)}`;
+  const demo = getDemoSpace(space);
+  if (demo) {
+    const image = space.images?.[0];
+    return htmlShell({
+      title: `${demo.title} – מודעה לדוגמה | PopSpot`,
+      description: DEMO_NOTICE,
+      canonical: url,
+      noindex: true,
+      bodyHtml: `<p>${escapeHtml(DEMO_NOTICE)}</p><h1>${escapeHtml(demo.title)}</h1>
+${image ? `<img src="${escapeHtml(image)}" alt="תמונת המחשה בלבד" />` : ''}
+<p>${escapeHtml(demo.description)}</p>
+<a href="${origin}/search?category=${encodeURIComponent(space.category)}">לחיפוש מקומות בקטגוריה</a>`,
+    });
+  }
   const title = `${space.title} להשכרה לפי שעה ב${space.city} | PopSpot`;
   const amenities = (space.amenities || []).join(', ');
   const longDescription = [
@@ -127,6 +143,16 @@ ${space.review_count > 0 ? `<p>דירוג: ${escapeHtml(space.avg_rating)}/5 (${
   return htmlShell({ title, description, canonical: url, ogImage: image, jsonLd, bodyHtml });
 }
 
+function renderListingLinks(spaces, origin) {
+  return spaces.map((space) => {
+    const demo = getDemoSpace(space);
+    const title = demo?.title || space.title;
+    const suffix = demo ? ` — ${DEMO_NOTICE}` : space.starting_price
+      ? `, החל מ-₪${escapeHtml(space.starting_price)} לשעה` : '';
+    return `<li><a href="${origin}/space/${encodeURIComponent(space.slug || space.id)}">${escapeHtml(title)}</a> — ${escapeHtml(space.city)}${suffix}</li>`;
+  }).join('\n');
+}
+
 async function renderHomeSnapshot(origin) {
   const spaces = await supabaseSelect('spaces?select=title,slug,id,city,category,starting_price&status=eq.active&order=created_date.desc&limit=20') || [];
   const title = 'POPSPOT | השכרת מקומות לפי שעה';
@@ -152,9 +178,7 @@ async function renderHomeSnapshot(origin) {
     return `<li><a href="${escapeHtml(href)}">${escapeHtml(label)} ב${escapeHtml(city)}</a></li>`;
   }).join('\n');
 
-  const listingLinks = spaces.map((s) =>
-    `<li><a href="${origin}/space/${escapeHtml(s.slug || s.id)}">${escapeHtml(s.title)}</a> — ${escapeHtml(s.city)}${s.starting_price ? `, החל מ-₪${escapeHtml(s.starting_price)} לשעה` : ''}</li>`
-  ).join('\n');
+  const listingLinks = renderListingLinks(spaces, origin);
 
   // Same "hourly rental" section as the real homepage (HOME_HOURLY_RENTAL is
   // the single source of truth) so bots see the same content users see.
@@ -187,17 +211,16 @@ async function renderSearchSnapshot(url) {
   if (city) filters.push(`city=eq.${encodeURIComponent(city)}`);
   const spaces = await supabaseSelect(`spaces?select=title,slug,id,city,starting_price&${filters.join('&')}&limit=30`) || [];
 
-  const listingLinks = spaces.map((s) =>
-    `<li><a href="${url.origin}/space/${escapeHtml(s.slug || s.id)}">${escapeHtml(s.title)}</a> — ${escapeHtml(s.city)}${s.starting_price ? `, החל מ-₪${escapeHtml(s.starting_price)} לשעה` : ''}</li>`
-  ).join('\n');
+  const listingLinks = renderListingLinks(spaces, url.origin);
 
   // ItemList of the real spaces found — only real data from the live query,
   // never invented listings.
-  const jsonLd = spaces.length > 0 ? {
+  const realSpaces = spaces.filter((space) => !getDemoSpace(space));
+  const jsonLd = realSpaces.length > 0 ? {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: copy.title,
-    itemListElement: spaces.map((s, i) => ({
+    itemListElement: realSpaces.map((s, i) => ({
       '@type': 'ListItem',
       position: i + 1,
       url: `${url.origin}/space/${s.slug || s.id}`,
@@ -277,7 +300,8 @@ function renderLegalSnapshot({ origin, path, title, description, sections }) {
 }
 
 async function renderSitemap(origin) {
-  const spaces = await supabaseSelect('spaces?select=slug,id,city,category,created_date&status=eq.active') || [];
+  const spaces = (await supabaseSelect('spaces?select=slug,id,city,category,created_date&status=eq.active') || [])
+    .filter((space) => !getDemoSpace(space));
   const staticUrls = ['', '/search', '/faq', '/privacy', '/terms'];
 
   const byCombo = new Map();
@@ -361,9 +385,16 @@ export default async function middleware(request) {
   }
 
   const spaceMatch = path.match(/^\/space\/([^/]+)\/?$/);
+  let spaceSlug = null;
+  try { if (spaceMatch) spaceSlug = decodeURIComponent(spaceMatch[1]); } catch { /* malformed URL */ }
+  const demoRoute = getDemoSpace(spaceSlug);
+  if (!isBot && demoRoute) {
+    const res = await fetchOrigin(request);
+    return withHeaders(res, { 'X-Robots-Tag': 'noindex, follow' });
+  }
   if (isBot) {
     let html = null;
-    if (spaceMatch) html = await renderSpaceSnapshot(decodeURIComponent(spaceMatch[1]), url.origin);
+    if (spaceSlug) html = await renderSpaceSnapshot(spaceSlug, url.origin);
     else if (path === '/') html = await renderHomeSnapshot(url.origin);
     else if (path === '/search') html = await renderSearchSnapshot(url);
     else if (path === '/faq') html = renderFaqSnapshot(url.origin);
@@ -376,6 +407,8 @@ export default async function middleware(request) {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'public, max-age=600',
           'vary': 'User-Agent',
+          ...(spaceMatch && html.includes('<meta name="robots" content="noindex, follow" />')
+            ? { 'X-Robots-Tag': 'noindex, follow' } : {}),
         },
       });
     }
