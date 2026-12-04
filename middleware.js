@@ -21,7 +21,7 @@
 // city x category combinations that actually have listings.
 
 import { CATEGORIES, CITIES } from './src/lib/constants.js';
-import { DEMO_NOTICE, getDemoSpace } from './src/lib/demoSpaces.js';
+import { DEMO_NOTICE, getDemoSpace, getVirtualDemoSpace, withVirtualDemos } from './src/lib/demoSpaces.js';
 import { getSearchLandingCopy, FAQ_ITEMS, HOME_HOURLY_RENTAL } from './src/lib/seoContent.js';
 
 export const config = {
@@ -78,11 +78,14 @@ ${bodyHtml}
 }
 
 async function renderSpaceSnapshot(slugOrId, origin) {
-  let rows = await supabaseSelect(`spaces?select=*&slug=eq.${encodeURIComponent(slugOrId)}&status=eq.active`);
-  if (!rows || rows.length === 0) {
-    rows = await supabaseSelect(`spaces?select=*&id=eq.${encodeURIComponent(slugOrId)}&status=eq.active`);
+  let space = getVirtualDemoSpace(slugOrId);
+  if (!space) {
+    let rows = await supabaseSelect(`spaces?select=*&slug=eq.${encodeURIComponent(slugOrId)}&status=eq.active`);
+    if (!rows || rows.length === 0) {
+      rows = await supabaseSelect(`spaces?select=*&id=eq.${encodeURIComponent(slugOrId)}&status=eq.active`);
+    }
+    space = rows?.[0];
   }
-  const space = rows && rows[0];
   if (!space) return null;
 
   const url = `${origin}/space/${encodeURIComponent(space.slug || space.id)}`;
@@ -209,7 +212,8 @@ async function renderSearchSnapshot(url) {
   const filters = ['status=eq.active'];
   if (category) filters.push(`category=eq.${encodeURIComponent(category)}`);
   if (city) filters.push(`city=eq.${encodeURIComponent(city)}`);
-  const spaces = await supabaseSelect(`spaces?select=title,slug,id,city,starting_price&${filters.join('&')}&limit=30`) || [];
+  const storedRows = await supabaseSelect(`spaces?select=title,slug,id,city,starting_price&${filters.join('&')}&limit=30`) || [];
+  const spaces = withVirtualDemos(storedRows, { ...(category && { category }), ...(city && { city }) }, 50);
 
   const listingLinks = renderListingLinks(spaces, url.origin);
 
