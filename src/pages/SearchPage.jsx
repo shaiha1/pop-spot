@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { CATEGORIES, CITIES } from '@/lib/constants';
+import { getDemoSpace } from '@/lib/demoSpaces';
 import { getSearchLandingCopy } from '@/lib/seoContent';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import SpaceCard from '@/components/spaces/SpaceCard';
@@ -64,11 +65,11 @@ export default function SearchPage() {
     let filtered = results;
     if (query) {
       const q = query.toLowerCase();
-      filtered = filtered.filter(s =>
-        s.title?.toLowerCase().includes(q) ||
-        s.description?.toLowerCase().includes(q) ||
-        s.city?.toLowerCase().includes(q)
-      );
+      filtered = filtered.filter(s => {
+        const demo = getDemoSpace(s);
+        return [demo?.title || s.title, demo?.description || s.description, s.city]
+          .some((value) => value?.toLowerCase().includes(q));
+      });
     }
     if (maxPrice) {
       filtered = filtered.filter(s => (s.starting_price || 0) <= Number(maxPrice));

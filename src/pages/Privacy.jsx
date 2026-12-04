@@ -2,7 +2,6 @@ import React from 'react';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
 // מדיניות פרטיות בעברית. טיוטה שהוכנה ב־28 בנובמבר 2026, לא ייעוץ משפטי.
-// פרטי המפעיל מולאו ב־30 בנובמבר 2026 לפי הפרטים שמסר ירין.
 // כתובת הדוא"ל ליצירת קשר היא זו שכבר מופיעה בפוטר האתר (info@popspot.co.il).
 export default function Privacy() {
   useDocumentMeta({
@@ -21,7 +20,7 @@ export default function Privacy() {
       <section className="mb-6">
         <h2 className="font-bold text-xl mb-2">1. מי אנחנו</h2>
         <p>PopSpot היא פלטפורמה להשכרת מקומות לפי שעה או ליום בישראל.</p>
-        <p>פרטי המפעיל: שי חיים, ת.ז. 043400381, כתובת: בר כוכבא 39, הרצליה, דוא"ל: info@popspot.co.il, טלפון: 052-6001940.</p>
+        <p>PopSpot מפעילה את הפלטפורמה. לפניות בנושא פרטיות ניתן לפנות אלינו בדוא״ל: info@popspot.co.il.</p>
       </section>
 
       <section className="mb-6">
@@ -87,7 +86,7 @@ export default function Privacy() {
 
       <section className="mb-6">
         <h2 className="font-bold text-xl mb-2">11. יצירת קשר</h2>
-        <p>שאלות על פרטיות: info@popspot.co.il.</p>
+        <p>לפניות בנוגע לפרטיות או למידע אישי: <a className="underline" href="mailto:info@popspot.co.il">info@popspot.co.il</a>.</p>
       </section>
     </div>
   );
