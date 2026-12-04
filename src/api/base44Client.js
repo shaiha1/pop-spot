@@ -4,7 +4,7 @@
 // two auth pages whose flows depend on real email delivery (Register,
 // ResetPassword) differ from the earlier localStorage-only demo.
 import { createClient } from '@supabase/supabase-js';
-import { getVirtualDemoSpace, withVirtualDemos } from '../lib/demoSpaces.js';
+import { getVirtualDemoSpace, withDemoPhotography, withVirtualDemos } from '../lib/demoSpaces.js';
 
 // The `anon`/"publishable" key is designed to be shipped in the client
 // bundle — it has no privileges beyond what the Row Level Security
@@ -85,6 +85,7 @@ const spacesEntity = {
     if (keys.length === 1 && match.slug) {
       const demo = getVirtualDemoSpace(match.slug);
       if (demo) return [demo];
+      return (await storedSpaces.filter(match, sort, limit)).map(withDemoPhotography);
     }
     if (match.status === 'active' && keys.every(k => ['status', 'city', 'category'].includes(k))) {
       const rows = await storedSpaces.filter(match, sort, limit).catch(() => []);
