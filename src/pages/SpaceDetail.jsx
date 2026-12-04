@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Star, Users, Heart, Zap, MapPin, ChevronLeft, ChevronRight, Clock, Shield, BadgeCheck } from 'lucide-react';
 import { Image } from '@/components/ui/image';
 import { ACTIVITIES, AMENITIES, CANCELLATION_POLICIES, DAYS_HE, CATEGORIES, PRICING_UNITS } from '@/lib/constants';
 import { formatPrice } from '@/lib/pricing';
+import { DEMO_NOTICE, getDemoSpace } from '@/lib/demoSpaces';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import BookingPanel from '@/components/booking/BookingPanel';
 import ReviewsList from '@/components/spaces/ReviewsList';
@@ -21,7 +22,8 @@ export default function SpaceDetail() {
   const [favId, setFavId] = useState(null);
   const [hostVerified, setHostVerified] = useState(false);
 
-  useDocumentMeta(space ? {
+  const demo = getDemoSpace(space) || getDemoSpace(slug);
+  useDocumentMeta(demo ? { title: `${demo.title} – מודעה לדוגמה | PopSpot`, description: DEMO_NOTICE, noindex: true } : space ? {
     title: `${space.title} להשכרה לפי שעה ב${space.city} | PopSpot`,
     description: (space.description || '').slice(0, 300),
     image: space.images?.[0],
@@ -41,6 +43,10 @@ export default function SpaceDetail() {
     ]).then(([s, u]) => {
       setSpace(s);
       setUser(u);
+      setHostVerified(false);
+      setIsFav(false);
+      setFavId(null);
+      if (getDemoSpace(s)) return;
       if (s.host_id) {
         base44.entities.User.get(s.host_id)
           .then(host => setHostVerified(!!host?.is_verified_host))
@@ -77,6 +83,16 @@ export default function SpaceDetail() {
   );
 
   if (!space) return null;
+
+  if (demo) return (
+    <article className="max-w-3xl mx-auto px-4 py-8 space-y-4">
+      <p className="rounded-lg border px-4 py-3 font-bold" role="note">{DEMO_NOTICE}</p>
+      <h1 className="text-3xl font-bold">{demo.title}</h1>
+      {space.images?.[0] && <Image src={space.images[0]} alt="תמונת המחשה בלבד" className="w-full aspect-video object-cover rounded-lg" />}
+      <p>{demo.description}</p>
+      <Link className="underline font-semibold" to={`/search?category=${encodeURIComponent(space.category)}`}>לחיפוש מקומות בקטגוריה</Link>
+    </article>
+  );
 
   const images = space.images || [];
   const nextImage = () => setCurrentImage(i => (i + 1) % images.length);
