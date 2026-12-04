@@ -21,7 +21,7 @@
 // city x category combinations that actually have listings.
 
 import { CATEGORIES, CITIES } from './src/lib/constants.js';
-import { DEMO_NOTICE, getDemoSpace, getVirtualDemoSpace, withVirtualDemos } from './src/lib/demoSpaces.js';
+import { DEMO_NOTICE, getDemoSpace, getVirtualDemoSpace, withDemoPhotography, withVirtualDemos } from './src/lib/demoSpaces.js';
 import { getSearchLandingCopy, FAQ_ITEMS, HOME_HOURLY_RENTAL } from './src/lib/seoContent.js';
 
 export const config = {
@@ -91,14 +91,14 @@ async function renderSpaceSnapshot(slugOrId, origin) {
   const url = `${origin}/space/${encodeURIComponent(space.slug || space.id)}`;
   const demo = getDemoSpace(space);
   if (demo) {
-    const image = space.images?.[0];
+    const image = withDemoPhotography(space).images?.[0];
     return htmlShell({
       title: `${demo.title} – מודעה לדוגמה | PopSpot`,
       description: DEMO_NOTICE,
       canonical: url,
       noindex: true,
       bodyHtml: `<p>${escapeHtml(DEMO_NOTICE)}</p><h1>${escapeHtml(demo.title)}</h1>
-${image ? `<img src="${escapeHtml(image)}" alt="תמונת המחשה בלבד" />` : ''}
+${image ? `<img src="${escapeHtml(image)}" alt="תצלום להמחשה בלבד" />` : ''}
 <p>${escapeHtml(demo.description)}</p>
 <a href="${origin}/search?category=${encodeURIComponent(space.category)}">לחיפוש מקומות בקטגוריה</a>`,
     });
