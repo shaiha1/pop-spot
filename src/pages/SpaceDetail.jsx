@@ -5,7 +5,7 @@ import { Star, Users, Heart, Zap, MapPin, ChevronLeft, ChevronRight, Clock, Shie
 import { Image } from '@/components/ui/image';
 import { ACTIVITIES, AMENITIES, CANCELLATION_POLICIES, DAYS_HE, CATEGORIES, PRICING_UNITS } from '@/lib/constants';
 import { formatPrice } from '@/lib/pricing';
-import { DEMO_NOTICE, getDemoSpace } from '@/lib/demoSpaces';
+import { DEMO_NOTICE, getDemoSpace, withDemoPhotography } from '@/lib/demoSpaces';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import BookingPanel from '@/components/booking/BookingPanel';
 import ReviewsList from '@/components/spaces/ReviewsList';
@@ -84,11 +84,12 @@ export default function SpaceDetail() {
 
   if (!space) return null;
 
+  const demoImage = demo ? withDemoPhotography(space).images?.[0] : null;
   if (demo) return (
     <article className="max-w-3xl mx-auto px-4 py-8 space-y-4">
       <p className="rounded-lg border px-4 py-3 font-bold" role="note">{DEMO_NOTICE}</p>
       <h1 className="text-3xl font-bold">{demo.title}</h1>
-      {space.images?.[0] && <Image src={space.images[0]} alt="תמונת המחשה בלבד" className="w-full aspect-video object-cover rounded-lg" />}
+      {demoImage && <Image src={demoImage} alt="תצלום להמחשה בלבד" className="w-full aspect-video object-cover rounded-lg" />}
       <p>{demo.description}</p>
       <Link className="underline font-semibold" to={`/search?category=${encodeURIComponent(space.category)}`}>לחיפוש מקומות בקטגוריה</Link>
     </article>
