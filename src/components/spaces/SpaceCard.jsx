@@ -3,19 +3,22 @@ import { Link } from 'react-router-dom';
 import { Heart, Star, Zap, MapPin } from 'lucide-react';
 import { Image } from '@/components/ui/image';
 import { base44 } from '@/api/base44Client';
+import { getDemoSpace } from '@/lib/demoSpaces';
 import { ACTIVITIES, CATEGORIES } from '@/lib/constants';
 
 export default function SpaceCard({ space, user }) {
   const [isFav, setIsFav] = useState(false);
   const [favId, setFavId] = useState(null);
 
+  const demo = getDemoSpace(space);
+  const isDemo = Boolean(demo);
   useEffect(() => {
-    if (!user) return;
+    if (!user || isDemo) return;
     base44.entities.Favorite.filter({ user_id: user.id, space_id: space.id })
       .then(favs => {
         if (favs.length > 0) { setIsFav(true); setFavId(favs[0].id); }
       }).catch(() => {});
-  }, [user, space.id]);
+  }, [user, space.id, isDemo]);
 
   const toggleFav = async (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -66,14 +69,15 @@ export default function SpaceCard({ space, user }) {
             <div className="w-full h-full" style={{ background: 'var(--brand-muted)' }} />
           )}
 
-          <button onClick={toggleFav}
+          {!demo && <button onClick={toggleFav}
                   className="absolute top-3 right-3 w-9 h-9 flex items-center justify-center transition-transform active:scale-90 rounded-full backdrop-blur-md"
                   style={{ background: 'rgba(255,255,255,0.85)', boxShadow: '0 1px 4px rgba(0,0,0,.12)' }}>
             <Heart size={17} fill={isFav ? 'var(--brand-destructive)' : 'none'}
                    stroke={isFav ? 'var(--brand-destructive)' : 'var(--brand-muted-foreground)'} />
-          </button>
+          </button>}
 
-          {space.instant_booking && (
+          {demo && <span className="absolute top-3 left-3 rounded-full px-3 py-1 text-xs font-bold bg-white text-black">מודעה לדוגמה</span>}
+          {!demo && space.instant_booking && (
             <div className="absolute top-3 left-3">
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold shadow-sm"
                     style={{ background: 'var(--brand-accent)', color: 'var(--brand-emerald-deep)' }}>
@@ -90,7 +94,7 @@ export default function SpaceCard({ space, user }) {
               <span className="flex items-center gap-1 font-semibold" style={{ color: 'var(--brand-primary)' }}>
                 <MapPin size={14} /> {space.city}{space.area ? ` · ${space.area}` : ''}
               </span>
-              {space.avg_rating > 0 && (
+              {!demo && space.avg_rating > 0 && (
                 <span className="flex items-center gap-1 font-medium" style={{ color: 'var(--brand-text)' }}>
                   <Star size={14} fill="var(--brand-rating-star)" stroke="none" />
                   {space.avg_rating.toFixed(2)}
@@ -100,17 +104,17 @@ export default function SpaceCard({ space, user }) {
             </div>
 
             <h3 className="font-heading font-semibold mb-1 leading-tight line-clamp-1" style={{ fontSize: 17, color: 'var(--brand-text)' }}>
-              {space.title}
+              {demo?.title || space.title}
             </h3>
 
-            <p className="text-xs" style={{ color: 'var(--brand-muted-foreground)' }}>
+            {demo ? <p className="text-xs">הדגמה בלבד · לא זמין להזמנה</p> : <p className="text-xs" style={{ color: 'var(--brand-muted-foreground)' }}>
               מתאים ל: עד {maxGuests} אנשים
               {useCases.length > 0 && ` · ${useCases.map(a => ACTIVITIES[a]?.label || a).join(', ')}`}
               {category ? ` (${category.emoji} ${category.label})` : ''}
-            </p>
+            </p>}
           </div>
 
-          {startingPrice > 0 && (
+          {!demo && startingPrice > 0 && (
             <div className="mt-3 pt-2 -mx-4 -mb-4 px-4 py-2.5 flex items-center justify-between" style={{ background: 'var(--brand-surface-cream)' }}>
               <div className="flex items-baseline gap-1">
                 {hasPriceRange && <span className="text-xs" style={{ color: 'var(--brand-muted-foreground)' }}>החל מ-</span>}
