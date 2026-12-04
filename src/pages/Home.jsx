@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Search, ChevronLeft, SlidersHorizontal, MapPin, Sparkles } from 'lucide-react';
 import { CATEGORIES, PRIMARY_CATEGORIES, SECONDARY_CATEGORIES, CITIES } from '@/lib/constants';
+import { getDemoSpace } from '@/lib/demoSpaces';
 import { HOME_HOURLY_RENTAL } from '@/lib/seoContent';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import SpaceCard from '@/components/spaces/SpaceCard';
@@ -34,11 +35,8 @@ export default function Home() {
     navigate(`/search?${params.toString()}`);
   };
 
-  // Only promote categories that actually have listings right now.
-  // Sports fields, rooftops and kitchens (and any other empty category)
-  // are hidden from the hero select and the category pills until a host
-  // publishes a space in them. While listings are still loading (or if
-  // the fetch failed) show all categories so the search never looks empty.
+  // Show categories with a real listing or a clearly labeled example.
+  // Keep the controls useful while inventory loads.
   const categoryCounts = {};
   for (const s of spaces) {
     if (s.category) categoryCounts[s.category] = (categoryCounts[s.category] || 0) + 1;
@@ -51,7 +49,7 @@ export default function Home() {
   const popularCombos = [];
   const seenCombos = new Set();
   for (const s of spaces) {
-    if (!s.category || !s.city) continue;
+    if (!s.category || !s.city || getDemoSpace(s)) continue;
     const key = `${s.category}|${s.city}`;
     if (seenCombos.has(key)) continue;
     seenCombos.add(key);
@@ -60,7 +58,7 @@ export default function Home() {
 
   // "Popular now" shows the first 6 listings; the category sections below
   // exclude those ids so the same listing is never shown twice on the page.
-  const popularSpaces = spaces.slice(0, 6);
+  const popularSpaces = spaces.filter((space) => !getDemoSpace(space)).slice(0, 6);
   const popularIds = new Set(popularSpaces.map((s) => s.id));
   const notShownYet = (s) => !popularIds.has(s.id);
   const poolSpaces = spaces.filter((s) => s.category === 'pool' && notShownYet(s));
@@ -206,7 +204,7 @@ export default function Home() {
 
       {/* Spaces Sections */}
       <div className="max-w-5xl mx-auto px-4 mt-10 space-y-14 mb-14">
-        {spaces.length > 0 &&
+        {popularSpaces.length > 0 &&
         <section>
             <div className="flex items-end justify-between mb-6">
               <div>

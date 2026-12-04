@@ -72,7 +72,7 @@ export default function SearchPage() {
       });
     }
     if (maxPrice) {
-      filtered = filtered.filter(s => (s.starting_price || 0) <= Number(maxPrice));
+      filtered = filtered.filter(s => !getDemoSpace(s) && (s.starting_price || 0) <= Number(maxPrice));
     }
     if (minGuests) {
       filtered = filtered.filter(s => (s.max_guests || 0) >= Number(minGuests));
@@ -126,6 +126,8 @@ export default function SearchPage() {
   const activeFilterCount = [city, category, query, maxPrice, minGuests].filter(Boolean).length;
 
   const sortedSpaces = [...spaces].sort((a, b) => {
+    const demoOrder = Number(Boolean(getDemoSpace(a))) - Number(Boolean(getDemoSpace(b)));
+    if (demoOrder) return demoOrder;
     if (sort === 'price_asc') return (a.starting_price || 0) - (b.starting_price || 0);
     if (sort === 'price_desc') return (b.starting_price || 0) - (a.starting_price || 0);
     if (sort === 'guests_desc') return (b.max_guests || 0) - (a.max_guests || 0);
