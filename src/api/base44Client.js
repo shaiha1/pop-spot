@@ -4,6 +4,7 @@
 // two auth pages whose flows depend on real email delivery (Register,
 // ResetPassword) differ from the earlier localStorage-only demo.
 import { createClient } from '@supabase/supabase-js';
+import { getVirtualDemoSpace, withVirtualDemos } from '../lib/demoSpaces.js';
 
 // The `anon`/"publishable" key is designed to be shipped in the client
 // bundle — it has no privileges beyond what the Row Level Security
@@ -74,6 +75,27 @@ function makeEntity(table) {
     },
   };
 }
+
+const storedSpaces = makeEntity('spaces');
+const spacesEntity = {
+  ...storedSpaces,
+  async filter(match = {}, sort, limit) {
+    const keys = Object.keys(match);
+    // Demos only reach public browse and direct demo routes; no host/admin data.
+    if (keys.length === 1 && match.slug) {
+      const demo = getVirtualDemoSpace(match.slug);
+      if (demo) return [demo];
+    }
+    if (match.status === 'active' && keys.every(k => ['status', 'city', 'category'].includes(k))) {
+      const rows = await storedSpaces.filter(match, sort, limit).catch(() => []);
+      return withVirtualDemos(rows, match, limit);
+    }
+    return storedSpaces.filter(match, sort, limit);
+  },
+  async get(id) {
+    return getVirtualDemoSpace(id) || storedSpaces.get(id);
+  },
+};
 
 const userEntity = {
   async list(sort, limit) {
@@ -194,7 +216,7 @@ export const base44 = {
   },
 
   entities: {
-    Space: makeEntity('spaces'),
+    Space: spacesEntity,
     Booking: makeEntity('bookings'),
     Favorite: makeEntity('favorites'),
     Review: makeEntity('reviews'),
