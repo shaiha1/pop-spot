@@ -185,7 +185,7 @@ export default function SearchPage() {
           className="if-btn-secondary lg:hidden flex items-center gap-2"
         >
           {mobileView === 'map' ? <ListIcon size={18} /> : <MapIcon size={18} />}
-          {mobileView === 'map' ? 'רשימה' : 'מפה'}
+          {mobileView === 'map' ? 'רשימה' : 'חיפוש במפה'}
         </button>
       </form>
 
