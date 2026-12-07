@@ -157,6 +157,27 @@ export const CITIES = [
   'ראשון לציון', 'רחובות', 'נתניה', 'ירושלים', 'קיסריה', 'חיפה',
 ];
 
+// Approximate city-center coordinates — used to center/zoom the search map
+// and as a fallback pin position for spaces that have no precise lat/lng yet.
+export const CITY_COORDS = {
+  'תל אביב': { lat: 32.0853, lng: 34.7818 },
+  'הרצליה': { lat: 32.1624, lng: 34.8447 },
+  'רמת השרון': { lat: 32.1467, lng: 34.8392 },
+  'רמת גן': { lat: 32.0684, lng: 34.8248 },
+  'גבעתיים': { lat: 32.0718, lng: 34.8094 },
+  'ראשון לציון': { lat: 31.9730, lng: 34.7925 },
+  'רחובות': { lat: 31.8928, lng: 34.8113 },
+  'נתניה': { lat: 32.3215, lng: 34.8532 },
+  'ירושלים': { lat: 31.7683, lng: 35.2137 },
+  'קיסריה': { lat: 32.5000, lng: 34.9000 },
+  'חיפה': { lat: 32.7940, lng: 34.9896 },
+};
+
+// Default map view — centered over central Israel, zoomed to show the
+// coastal strip where most listings are concentrated.
+export const ISRAEL_MAP_CENTER = { lat: 32.0, lng: 34.85 };
+export const ISRAEL_MAP_DEFAULT_ZOOM = 9;
+
 export const CANCELLATION_POLICIES = {
   flexible: { label: 'גמישה', description: 'ביטול חינם עד 24 שעות לפני' },
   moderate: { label: 'בינונית', description: 'ביטול חינם עד 3 ימים לפני' },

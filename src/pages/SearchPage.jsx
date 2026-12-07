@@ -1,16 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Search, SlidersHorizontal, X, Map as MapIcon, List as ListIcon } from 'lucide-react';
 import { CATEGORIES, CITIES } from '@/lib/constants';
 import { getSearchLandingCopy } from '@/lib/seoContent';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import SpaceCard from '@/components/spaces/SpaceCard';
+import SearchMap from '@/components/spaces/SearchMap';
 
 export default function SearchPage() {
   const [user, setUser] = useState(null);
   const [spaces, setSpaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
+  const [mobileView, setMobileView] = useState('list'); // 'list' | 'map' — desktop always shows both
+  const [hoveredId, setHoveredId] = useState(null);
 
   const params = new URLSearchParams(window.location.search);
   const [city, setCity] = useState(params.get('city') || '');
@@ -102,7 +105,7 @@ export default function SearchPage() {
   const activeFilterCount = [city, category, query, maxPrice, minGuests].filter(Boolean).length;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6">
+    <div className="max-w-7xl mx-auto px-4 py-6">
       {/* SEO landing copy — varies with the active city/category filters */}
       {(city || category) && (
         <div className="mb-6">
@@ -139,6 +142,14 @@ export default function SearchPage() {
               {activeFilterCount}
             </span>
           )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileView(mobileView === 'map' ? 'list' : 'map')}
+          className="if-btn-secondary lg:hidden flex items-center gap-2"
+        >
+          {mobileView === 'map' ? <ListIcon size={18} /> : <MapIcon size={18} />}
+          {mobileView === 'map' ? 'רשימה' : 'מפה'}
         </button>
       </form>
 
@@ -214,39 +225,68 @@ export default function SearchPage() {
         ))}
       </div>
 
-      {/* Results */}
+      {/* Results count */}
       <div className="mb-4">
         <p className="text-sm" style={{ color: 'var(--brand-muted-foreground)' }}>
           {loading ? 'מחפש...' : `${spaces.length} תוצאות`}
         </p>
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="w-8 h-8 border-4 rounded-full animate-spin"
-               style={{ borderColor: 'var(--brand-muted)', borderTopColor: 'var(--brand-primary)' }} />
-        </div>
-      ) : spaces.length === 0 ? (
-        <>
-          <section className="text-center py-12 px-4 mb-8"
-                   style={{ borderRadius: 'var(--brand-radius-lg)', background: 'var(--brand-muted)' }}>
-            <h3 className="font-bold text-2xl mb-2">לא נמצאו תוצאות מדויקות</h3>
-            <p style={{ color: 'var(--brand-muted-foreground)' }}>נסו לשנות את הסינון או לחפש מונח אחר</p>
-          </section>
-          {fallbackSpaces.length > 0 && (
-            <section>
-              <h3 className="font-heading font-bold text-xl mb-4">{fallbackLabel}</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {fallbackSpaces.map(s => <SpaceCard key={s.id} space={s} user={user} />)}
-              </div>
-            </section>
+      {/* Results: list + map split on desktop, toggled single view on mobile */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div className={`lg:col-span-3 ${mobileView === 'map' ? 'hidden lg:block' : ''}`}>
+          {loading ? (
+            <div className="flex justify-center py-12">
+              <div className="w-8 h-8 border-4 rounded-full animate-spin"
+                   style={{ borderColor: 'var(--brand-muted)', borderTopColor: 'var(--brand-primary)' }} />
+            </div>
+          ) : spaces.length === 0 ? (
+            <>
+              <section className="text-center py-12 px-4 mb-8"
+                       style={{ borderRadius: 'var(--brand-radius-lg)', background: 'var(--brand-muted)' }}>
+                <h3 className="font-bold text-2xl mb-2">לא נמצאו תוצאות מדויקות</h3>
+                <p style={{ color: 'var(--brand-muted-foreground)' }}>נסו לשנות את הסינון או לחפש מונח אחר</p>
+              </section>
+              {fallbackSpaces.length > 0 && (
+                <section>
+                  <h3 className="font-heading font-bold text-xl mb-4">{fallbackLabel}</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    {fallbackSpaces.map(s => <SpaceCard key={s.id} space={s} user={user} />)}
+                  </div>
+                </section>
+              )}
+            </>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              {spaces.map(s => (
+                <div
+                  key={s.id}
+                  onMouseEnter={() => setHoveredId(s.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  style={{
+                    borderRadius: 'var(--brand-radius-lg)',
+                    outline: hoveredId === s.id ? '2px solid var(--brand-primary)' : 'none',
+                    outlineOffset: 2,
+                    transition: 'outline-color .15s ease',
+                  }}
+                >
+                  <SpaceCard space={s} user={user} />
+                </div>
+              ))}
+            </div>
           )}
-        </>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {spaces.map(s => <SpaceCard key={s.id} space={s} user={user} />)}
         </div>
-      )}
+
+        {/* Map column — sticky on desktop, full-screen toggled view on mobile */}
+        <div
+          className={`lg:col-span-2 ${mobileView === 'map' ? 'block' : 'hidden lg:block'}`}
+          style={{ height: 'calc(100vh - 160px)', position: 'sticky', top: 90 }}
+        >
+          {!loading && (
+            <SearchMap spaces={spaces.length > 0 ? spaces : fallbackSpaces} activeId={hoveredId} onMarkerHover={setHoveredId} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }
