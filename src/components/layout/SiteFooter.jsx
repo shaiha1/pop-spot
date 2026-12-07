@@ -53,13 +53,16 @@ export default function SiteFooter() {
                 onMouseLeave={e => e.currentTarget.style.color = 'var(--brand-muted-foreground)'}>
             שאלות נפוצות
           </Link>
-          {['פרטיות', 'תנאי שימוש'].map(t => (
-            <a key={t} href="#" style={{ color: 'var(--brand-muted-foreground)', minHeight: 44, display: 'flex', alignItems: 'center' }}
-               onMouseEnter={e => e.currentTarget.style.color = 'var(--brand-primary)'}
-               onMouseLeave={e => e.currentTarget.style.color = 'var(--brand-muted-foreground)'}>
-              {t}
-            </a>
-          ))}
+          <Link to="/privacy" style={{ color: 'var(--brand-muted-foreground)', minHeight: 44, display: 'flex', alignItems: 'center' }}
+                onMouseEnter={e => e.currentTarget.style.color = 'var(--brand-primary)'}
+                onMouseLeave={e => e.currentTarget.style.color = 'var(--brand-muted-foreground)'}>
+            פרטיות
+          </Link>
+          <Link to="/terms" style={{ color: 'var(--brand-muted-foreground)', minHeight: 44, display: 'flex', alignItems: 'center' }}
+                onMouseEnter={e => e.currentTarget.style.color = 'var(--brand-primary)'}
+                onMouseLeave={e => e.currentTarget.style.color = 'var(--brand-muted-foreground)'}>
+            תנאי שימוש
+          </Link>
           <a href="mailto:info@popspot.co.il"
              style={{ color: 'var(--brand-muted-foreground)', minHeight: 44, display: 'flex', alignItems: 'center' }}
              onMouseEnter={e => e.currentTarget.style.color = 'var(--brand-primary)'}

@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { Image } from '@/components/ui/image';
 import { ACTIVITIES, BOOKING_STATUSES } from '@/lib/constants';
 import { formatPrice } from '@/lib/pricing';
+import { formatDateIL } from '@/lib/utils';
 import { useToast } from '@/components/ui/use-toast';
 import { Star } from 'lucide-react';
 import BookingMessages from '@/components/booking/BookingMessages';
@@ -129,7 +130,7 @@ export default function BookingDetail() {
         <div className="space-y-2 py-3" style={{ borderTop: '1px solid var(--brand-border)' }}>
           <div className="flex justify-between text-sm">
             <span style={{ color: 'var(--brand-muted-foreground)' }}>תאריך</span>
-            <span className="font-semibold">{booking.date}</span>
+            <span className="font-semibold">{formatDateIL(booking.date)}</span>
           </div>
           <div className="flex justify-between text-sm">
             <span style={{ color: 'var(--brand-muted-foreground)' }}>שעות</span>

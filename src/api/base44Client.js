@@ -4,6 +4,7 @@
 // two auth pages whose flows depend on real email delivery (Register,
 // ResetPassword) differ from the earlier localStorage-only demo.
 import { createClient } from '@supabase/supabase-js';
+import { getVirtualDemoSpace, withDemoPhotography, withVirtualDemos } from '../lib/demoSpaces.js';
 
 // The `anon`/"publishable" key is designed to be shipped in the client
 // bundle — it has no privileges beyond what the Row Level Security
@@ -75,6 +76,28 @@ function makeEntity(table) {
   };
 }
 
+const storedSpaces = makeEntity('spaces');
+const spacesEntity = {
+  ...storedSpaces,
+  async filter(match = {}, sort, limit) {
+    const keys = Object.keys(match);
+    // Demos only reach public browse and direct demo routes; no host/admin data.
+    if (keys.length === 1 && match.slug) {
+      const demo = getVirtualDemoSpace(match.slug);
+      if (demo) return [demo];
+      return (await storedSpaces.filter(match, sort, limit)).map(withDemoPhotography);
+    }
+    if (match.status === 'active' && keys.every(k => ['status', 'city', 'category'].includes(k))) {
+      const rows = await storedSpaces.filter(match, sort, limit).catch(() => []);
+      return withVirtualDemos(rows, match, limit);
+    }
+    return storedSpaces.filter(match, sort, limit);
+  },
+  async get(id) {
+    return getVirtualDemoSpace(id) || storedSpaces.get(id);
+  },
+};
+
 const userEntity = {
   async list(sort, limit) {
     let query = supabase.from('profiles').select('*');
@@ -144,11 +167,16 @@ export const base44 = {
       });
     },
 
-    async register({ email, password }) {
+    async register({ email, password, full_name }) {
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: window.location.origin + '/login' },
+        options: {
+          emailRedirectTo: window.location.origin + '/login',
+          // Stored as user_metadata so handle_new_user() in
+          // supabase/schema.sql copies it into the profile row.
+          data: full_name ? { full_name } : undefined,
+        },
       });
       if (error) throw authError(error.message, error.status || 400);
       return { sent: true };
@@ -189,7 +217,7 @@ export const base44 = {
   },
 
   entities: {
-    Space: makeEntity('spaces'),
+    Space: spacesEntity,
     Booking: makeEntity('bookings'),
     Favorite: makeEntity('favorites'),
     Review: makeEntity('reviews'),

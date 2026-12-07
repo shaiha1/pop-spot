@@ -5,7 +5,7 @@
 // that gap in three ways:
 //
 // 1. Crawler snapshots (dynamic rendering): known bots requesting /, /search,
-//    /faq, or /space/:slug get a self-contained static HTML snapshot (real
+//    /faq, /privacy, /terms, or /space/:slug get a self-contained static HTML snapshot (real
 //    title/description/price/images + JSON-LD where relevant) instead of the
 //    empty shell. Real users always get the unchanged SPA. Per an SEO audit
 //    of this pattern: this is a legitimate stopgap (content parity, not
@@ -21,7 +21,8 @@
 // city x category combinations that actually have listings.
 
 import { CATEGORIES, CITIES } from './src/lib/constants.js';
-import { getSearchLandingCopy, FAQ_ITEMS } from './src/lib/seoContent.js';
+import { DEMO_NOTICE, getDemoSpace, getVirtualDemoSpace, withDemoPhotography, withVirtualDemos } from './src/lib/demoSpaces.js';
+import { getSearchLandingCopy, FAQ_ITEMS, HOME_HOURLY_RENTAL } from './src/lib/seoContent.js';
 
 export const config = {
   matcher: ['/((?!assets/).*)'],
@@ -37,7 +38,7 @@ const PRIVATE_PATH_PREFIXES = [
   '/favorites', '/bookings', '/profile', '/host', '/admin',
 ];
 
-const KNOWN_STATIC_ROUTES = new Set(['/', '/search', '/faq']);
+const KNOWN_STATIC_ROUTES = new Set(['/', '/search', '/faq', '/privacy', '/terms', '/requests']);
 const KNOWN_DYNAMIC_ROUTE = /^\/space\/[^/]+\/?$/;
 
 function escapeHtml(str) {
@@ -54,7 +55,7 @@ async function supabaseSelect(path) {
   return res.json();
 }
 
-function htmlShell({ title, description, canonical, ogImage, jsonLd, bodyHtml }) {
+function htmlShell({ title, description, canonical, ogImage, jsonLd, bodyHtml, noindex }) {
   return `<!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -62,6 +63,7 @@ function htmlShell({ title, description, canonical, ogImage, jsonLd, bodyHtml })
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}" />
+${noindex ? '<meta name="robots" content="noindex, follow" />' : ''}
 ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}" />` : ''}
 <meta property="og:title" content="${escapeHtml(title)}" />
 <meta property="og:description" content="${escapeHtml(description)}" />
@@ -76,14 +78,31 @@ ${bodyHtml}
 }
 
 async function renderSpaceSnapshot(slugOrId, origin) {
-  let rows = await supabaseSelect(`spaces?select=*&slug=eq.${encodeURIComponent(slugOrId)}&status=eq.active`);
-  if (!rows || rows.length === 0) {
-    rows = await supabaseSelect(`spaces?select=*&id=eq.${encodeURIComponent(slugOrId)}&status=eq.active`);
+  let space = getVirtualDemoSpace(slugOrId);
+  if (!space) {
+    let rows = await supabaseSelect(`spaces?select=*&slug=eq.${encodeURIComponent(slugOrId)}&status=eq.active`);
+    if (!rows || rows.length === 0) {
+      rows = await supabaseSelect(`spaces?select=*&id=eq.${encodeURIComponent(slugOrId)}&status=eq.active`);
+    }
+    space = rows?.[0];
   }
-  const space = rows && rows[0];
   if (!space) return null;
 
-  const url = `${origin}/space/${space.slug || space.id}`;
+  const url = `${origin}/space/${encodeURIComponent(space.slug || space.id)}`;
+  const demo = getDemoSpace(space);
+  if (demo) {
+    const image = withDemoPhotography(space).images?.[0];
+    return htmlShell({
+      title: `${demo.title} – מודעה לדוגמה | PopSpot`,
+      description: DEMO_NOTICE,
+      canonical: url,
+      noindex: true,
+      bodyHtml: `<p>${escapeHtml(DEMO_NOTICE)}</p><h1>${escapeHtml(demo.title)}</h1>
+${image ? `<img src="${escapeHtml(image)}" alt="תצלום להמחשה בלבד" />` : ''}
+<p>${escapeHtml(demo.description)}</p>
+<a href="${origin}/search?category=${encodeURIComponent(space.category)}">לחיפוש מקומות בקטגוריה</a>`,
+    });
+  }
   const title = `${space.title} להשכרה לפי שעה ב${space.city} | PopSpot`;
   const amenities = (space.amenities || []).join(', ');
   const longDescription = [
@@ -127,10 +146,29 @@ ${space.review_count > 0 ? `<p>דירוג: ${escapeHtml(space.avg_rating)}/5 (${
   return htmlShell({ title, description, canonical: url, ogImage: image, jsonLd, bodyHtml });
 }
 
+function renderListingLinks(spaces, origin) {
+  return spaces.map((space) => {
+    const demo = getDemoSpace(space);
+    const title = demo?.title || space.title;
+    const suffix = demo ? ` — ${DEMO_NOTICE}` : space.starting_price
+      ? `, החל מ-₪${escapeHtml(space.starting_price)} לשעה` : '';
+    return `<li><a href="${origin}/space/${encodeURIComponent(space.slug || space.id)}">${escapeHtml(title)}</a> — ${escapeHtml(space.city)}${suffix}</li>`;
+  }).join('\n');
+}
+
 async function renderHomeSnapshot(origin) {
   const spaces = await supabaseSelect('spaces?select=title,slug,id,city,category,starting_price&status=eq.active&order=created_date.desc&limit=20') || [];
   const title = 'POPSPOT | השכרת מקומות לפי שעה';
-  const description = 'מצאו והזמינו מקומות פרטיים לפי שעה - בריכות, אירועים, סטודיו לצילום ועוד. Airbnb לפי שעות.';
+  const description = 'השכרת מקומות לפי שעה בישראל — מצאו והזמינו סטודיו, בריכה פרטית, אולם אירועים, וילה או גג לפי שעה או ליום. מחיר שקוף לשעה, בלי התחייבות חודשית.';
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'PopSpot',
+    url: origin + '/',
+    inLanguage: 'he',
+    description,
+  };
 
   const byCombo = new Map();
   for (const s of spaces) {
@@ -143,18 +181,27 @@ async function renderHomeSnapshot(origin) {
     return `<li><a href="${escapeHtml(href)}">${escapeHtml(label)} ב${escapeHtml(city)}</a></li>`;
   }).join('\n');
 
-  const listingLinks = spaces.map((s) =>
-    `<li><a href="${origin}/space/${escapeHtml(s.slug || s.id)}">${escapeHtml(s.title)}</a> — ${escapeHtml(s.city)}${s.starting_price ? `, החל מ-₪${escapeHtml(s.starting_price)} לשעה` : ''}</li>`
-  ).join('\n');
+  const listingLinks = renderListingLinks(spaces, origin);
 
-  const bodyHtml = `<h1>מה תרצה להשכיר?</h1>
+  // Same "hourly rental" section as the real homepage (HOME_HOURLY_RENTAL is
+  // the single source of truth) so bots see the same content users see.
+  const hourlyCategoryLinks = HOME_HOURLY_RENTAL.categoryKeys.map((key) => {
+    const label = CATEGORIES[key]?.label || key;
+    const href = `${origin}/search?category=${encodeURIComponent(key)}`;
+    return `<li><a href="${escapeHtml(href)}">${escapeHtml(label)} להשכרה לפי שעה</a></li>`;
+  }).join('\n');
+
+  const bodyHtml = `<h1>מה תרצו לשכור היום?</h1>
 <p>מצאו את המקום המדויק — לפי שעה, יום או כמה שתצטרכו</p>
+<h2>${escapeHtml(HOME_HOURLY_RENTAL.heading)}</h2>
+${HOME_HOURLY_RENTAL.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')}
+<ul>${hourlyCategoryLinks}</ul>
 <h2>מקומות פופולריים</h2>
 <ul>${listingLinks}</ul>
 <h2>חיפוש לפי עיר וקטגוריה</h2>
 <ul>${comboLinks}</ul>`;
 
-  return htmlShell({ title, description, canonical: origin + '/', bodyHtml });
+  return htmlShell({ title, description, canonical: origin + '/', jsonLd, bodyHtml });
 }
 
 async function renderSearchSnapshot(url) {
@@ -165,38 +212,101 @@ async function renderSearchSnapshot(url) {
   const filters = ['status=eq.active'];
   if (category) filters.push(`category=eq.${encodeURIComponent(category)}`);
   if (city) filters.push(`city=eq.${encodeURIComponent(city)}`);
-  const spaces = await supabaseSelect(`spaces?select=title,slug,id,city,starting_price&${filters.join('&')}&limit=30`) || [];
+  const storedRows = await supabaseSelect(`spaces?select=title,slug,id,city,starting_price&${filters.join('&')}&limit=30`) || [];
+  const spaces = withVirtualDemos(storedRows, { ...(category && { category }), ...(city && { city }) }, 50);
 
-  const listingLinks = spaces.map((s) =>
-    `<li><a href="${url.origin}/space/${escapeHtml(s.slug || s.id)}">${escapeHtml(s.title)}</a> — ${escapeHtml(s.city)}${s.starting_price ? `, החל מ-₪${escapeHtml(s.starting_price)} לשעה` : ''}</li>`
-  ).join('\n');
+  const listingLinks = renderListingLinks(spaces, url.origin);
+
+  // ItemList of the real spaces found — only real data from the live query,
+  // never invented listings.
+  const realSpaces = spaces.filter((space) => !getDemoSpace(space));
+  const jsonLd = realSpaces.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: copy.title,
+    itemListElement: realSpaces.map((s, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: `${url.origin}/space/${s.slug || s.id}`,
+      name: s.title,
+    })),
+  } : null;
 
   const bodyHtml = `<h1>${escapeHtml(copy.title.replace(' | PopSpot', ''))}</h1>
 <p>${escapeHtml(copy.intro)}</p>
+${copy.details ? `<p>${escapeHtml(copy.details)}</p>` : ''}
 ${spaces.length > 0
     ? `<p>${spaces.length} תוצאות</p><ul>${listingLinks}</ul>`
-    : `<p>לא נמצאו תוצאות מדויקות. נסו לשנות את הסינון או לחפש מונח אחר.</p>`}`;
+    : `<p>עדיין אין מקומות בדיוק בקטגוריה ובעיר האלה. אפשר לנסות לשנות את הסינון, או <a href="${url.origin}/requests">לפרסם בקשה בלוח הבקשות</a> — בעלי מקומות יפנו אליכם ישירות.</p>`}`;
 
   // Canonical points at the exact filtered URL (not the bare /search) so
   // each city/category combination is treated as its own page, not a
   // duplicate of the unfiltered results.
-  return htmlShell({ title: copy.title, description: copy.intro, canonical: url.href, bodyHtml });
+  return htmlShell({ title: copy.title, description: copy.intro, canonical: url.href, jsonLd, bodyHtml });
 }
 
 function renderFaqSnapshot(origin) {
   const bodyHtml = `<h1>שאלות נפוצות</h1>
 ${FAQ_ITEMS.map((item) => `<h2>${escapeHtml(item.q)}</h2><p>${escapeHtml(item.a)}</p>`).join('\n')}`;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQ_ITEMS.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  };
   return htmlShell({
     title: 'שאלות נפוצות | PopSpot',
     description: 'איך עובדת הזמנה ב-PopSpot, איך מתבצע התשלום, איך מפרסמים מקום להשכרה ועוד שאלות נפוצות.',
     canonical: origin + '/faq',
+    jsonLd,
     bodyHtml,
   });
 }
 
+// Section headings of the real /privacy and /terms pages (src/pages/Privacy.jsx
+// and Terms.jsx). The snapshots list the genuine sections so bots get real,
+// unique content instead of the empty SPA shell.
+const PRIVACY_SECTIONS = [
+  'מי אנחנו',
+  'איזה מידע אנחנו אוספים',
+  'למה אנחנו משתמשים במידע',
+  'עם מי אנחנו משתפים מידע',
+  'עוגיות (Cookies)',
+  'כמה זמן נשמר המידע',
+  'הזכויות שלכם',
+  'אבטחה',
+  'קטינים',
+  'שינויים במדיניות',
+  'יצירת קשר',
+];
+
+const TERMS_SECTIONS = [
+  'מה זה PopSpot',
+  'הרשמה וחשבון',
+  'פרסום מקום (מארחים)',
+  'הזמנה ותשלום (שוכרים)',
+  'שימוש הוגן',
+  'אחריות',
+  'קניין רוחני',
+  'שינויים והפסקת שימוש',
+  'הדין החל',
+  'יצירת קשר',
+];
+
+function renderLegalSnapshot({ origin, path, title, description, sections }) {
+  const bodyHtml = `<h1>${escapeHtml(title.replace(' | PopSpot', ''))}</h1>
+<p>${escapeHtml(description)}</p>
+<ul>${sections.map((s, i) => `<li>${i + 1}. ${escapeHtml(s)}</li>`).join('\n')}</ul>`;
+  return htmlShell({ title, description, canonical: origin + path, bodyHtml });
+}
+
 async function renderSitemap(origin) {
-  const spaces = await supabaseSelect('spaces?select=slug,id,city,category,created_date&status=eq.active') || [];
-  const staticUrls = ['', '/search', '/faq'];
+  const spaces = (await supabaseSelect('spaces?select=slug,id,city,category,created_date&status=eq.active') || [])
+    .filter((space) => !getDemoSpace(space));
+  const staticUrls = ['', '/search', '/faq', '/privacy', '/terms'];
 
   const byCombo = new Map();
   for (const s of spaces) {
@@ -207,11 +317,22 @@ async function renderSitemap(origin) {
     return `/search?category=${encodeURIComponent(category)}&city=${encodeURIComponent(city)}`;
   });
 
+  // Bare category landing pages — each has unique landing copy
+  // (getSearchLandingCopy) and a bot snapshot (renderSearchSnapshot), so
+  // they are real indexable pages. Derived from CATEGORIES, excluding
+  // parking: it is a hidden, non-rentable-space entry, not a category page.
+  // This is also how Google discovers the rooftop landing page, which has
+  // no listings yet and therefore no city x category combo URLs.
+  const categoryUrls = Object.keys(CATEGORIES)
+    .filter((key) => !CATEGORIES[key].hidden)
+    .map((key) => `/search?category=${encodeURIComponent(key)}`);
+
   const urls = [
-    ...staticUrls.map((p) => `<url><loc>${origin}${p}</loc></url>`),
-    ...comboUrls.map((p) => `<url><loc>${origin}${p}</loc></url>`),
+    ...staticUrls.map((p) => `<url><loc>${escapeHtml(origin + p)}</loc></url>`),
+    ...categoryUrls.map((p) => `<url><loc>${escapeHtml(origin + p)}</loc></url>`),
+    ...comboUrls.map((p) => `<url><loc>${escapeHtml(origin + p)}</loc></url>`),
     ...spaces.map((s) =>
-      `<url><loc>${origin}/space/${s.slug || s.id}</loc><lastmod>${new Date(s.created_date).toISOString()}</lastmod></url>`
+      `<url><loc>${escapeHtml(origin + '/space/' + (s.slug || s.id))}</loc><lastmod>${new Date(s.created_date).toISOString()}</lastmod></url>`
     ),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`;
@@ -268,12 +389,21 @@ export default async function middleware(request) {
   }
 
   const spaceMatch = path.match(/^\/space\/([^/]+)\/?$/);
+  let spaceSlug = null;
+  try { if (spaceMatch) spaceSlug = decodeURIComponent(spaceMatch[1]); } catch { /* malformed URL */ }
+  const demoRoute = getDemoSpace(spaceSlug);
+  if (!isBot && demoRoute) {
+    const res = await fetchOrigin(request);
+    return withHeaders(res, { 'X-Robots-Tag': 'noindex, follow' });
+  }
   if (isBot) {
     let html = null;
-    if (spaceMatch) html = await renderSpaceSnapshot(decodeURIComponent(spaceMatch[1]), url.origin);
+    if (spaceSlug) html = await renderSpaceSnapshot(spaceSlug, url.origin);
     else if (path === '/') html = await renderHomeSnapshot(url.origin);
     else if (path === '/search') html = await renderSearchSnapshot(url);
     else if (path === '/faq') html = renderFaqSnapshot(url.origin);
+    else if (path === '/privacy') html = renderLegalSnapshot({ origin: url.origin, path, title: 'מדיניות פרטיות | PopSpot', description: 'מדיניות הפרטיות של PopSpot — איזה מידע נאסף, למה הוא משמש, ומה הזכויות שלכם.', sections: PRIVACY_SECTIONS });
+    else if (path === '/terms') html = renderLegalSnapshot({ origin: url.origin, path, title: 'תנאי שימוש | PopSpot', description: 'תנאי השימוש של PopSpot — הרשמה וחשבון, פרסום מקום, הזמנה ותשלום, שימוש הוגן ואחריות.', sections: TERMS_SECTIONS });
 
     if (html) {
       return new Response(html, {
@@ -281,6 +411,8 @@ export default async function middleware(request) {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'public, max-age=600',
           'vary': 'User-Agent',
+          ...(spaceMatch && html.includes('<meta name="robots" content="noindex, follow" />')
+            ? { 'X-Robots-Tag': 'noindex, follow' } : {}),
         },
       });
     }

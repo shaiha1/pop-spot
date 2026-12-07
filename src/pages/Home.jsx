@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Search, ChevronLeft, SlidersHorizontal, MapPin, CalendarDays, Sparkles } from 'lucide-react';
+import { Search, ChevronLeft, SlidersHorizontal, MapPin, Sparkles } from 'lucide-react';
 import { CATEGORIES, PRIMARY_CATEGORIES, SECONDARY_CATEGORIES, CITIES } from '@/lib/constants';
+import { getDemoSpace } from '@/lib/demoSpaces';
+import { HOME_HOURLY_RENTAL } from '@/lib/seoContent';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import SpaceCard from '@/components/spaces/SpaceCard';
 
@@ -15,7 +17,7 @@ export default function Home() {
 
   useDocumentMeta({
     title: 'POPSPOT | השכרת מקומות לפי שעה',
-    description: 'מצאו והזמינו מקומות פרטיים לפי שעה - בריכות, אירועים, סטודיו לצילום ועוד. Airbnb לפי שעות.',
+    description: 'השכרת מקומות לפי שעה בישראל — מצאו והזמינו סטודיו, בריכה פרטית, אולם אירועים, וילה או גג לפי שעה או ליום. מחיר שקוף לשעה, בלי התחייבות חודשית.',
   });
 
   useEffect(() => {
@@ -33,25 +35,37 @@ export default function Home() {
     navigate(`/search?${params.toString()}`);
   };
 
-  const categoriesToShow = [...PRIMARY_CATEGORIES, ...SECONDARY_CATEGORIES];
+  // Show categories with a real listing or a clearly labeled example.
+  // Keep the controls useful while inventory loads.
+  const categoryCounts = {};
+  for (const s of spaces) {
+    if (s.category) categoryCounts[s.category] = (categoryCounts[s.category] || 0) + 1;
+  }
+  const categoriesToShow = [...PRIMARY_CATEGORIES, ...SECONDARY_CATEGORIES]
+    .filter((key) => spaces.length === 0 || categoryCounts[key] > 0);
 
   // Real, crawlable links (not gated behind a bot-only snapshot) into the
   // city x category combinations that actually have listings today.
   const popularCombos = [];
   const seenCombos = new Set();
   for (const s of spaces) {
-    if (!s.category || !s.city) continue;
+    if (!s.category || !s.city || getDemoSpace(s)) continue;
     const key = `${s.category}|${s.city}`;
     if (seenCombos.has(key)) continue;
     seenCombos.add(key);
     popularCombos.push({ category: s.category, city: s.city });
   }
 
-  const poolSpaces = spaces.filter((s) => s.category === 'pool');
-  const studioSpaces = spaces.filter((s) => s.category === 'training_studio');
-  const villaSpaces = spaces.filter((s) => s.category === 'villa');
-  const eventSpaces = spaces.filter((s) => s.category === 'event_space');
-  const photoSpaces = spaces.filter((s) => s.category === 'photography');
+  // "Popular now" shows the first 6 listings; the category sections below
+  // exclude those ids so the same listing is never shown twice on the page.
+  const popularSpaces = spaces.filter((space) => !getDemoSpace(space)).slice(0, 6);
+  const popularIds = new Set(popularSpaces.map((s) => s.id));
+  const notShownYet = (s) => !popularIds.has(s.id);
+  const poolSpaces = spaces.filter((s) => s.category === 'pool' && notShownYet(s));
+  const studioSpaces = spaces.filter((s) => s.category === 'training_studio' && notShownYet(s));
+  const villaSpaces = spaces.filter((s) => s.category === 'villa' && notShownYet(s));
+  const eventSpaces = spaces.filter((s) => s.category === 'event_space' && notShownYet(s));
+  const photoSpaces = spaces.filter((s) => s.category === 'photography' && notShownYet(s));
 
   const trendingSearches = [
     { label: 'סטודיו ליוגה בתל אביב', category: 'training_studio', city: 'תל אביב' },
@@ -78,13 +92,17 @@ export default function Home() {
 
           <h1 className="font-heading font-bold leading-tight mb-4"
           style={{ fontSize: 'clamp(36px,6vw,56px)', color: 'var(--brand-surface-cream)', letterSpacing: '-0.02em' }}>
-            מה תרצו להשכיר היום?
+            מה תרצו לשכור היום?
           </h1>
           <p className="mb-8 text-lg font-light max-w-2xl" style={{ color: 'rgba(217,238,219,0.9)' }}>
             גלו והזמינו מקומות מעוצבים לפי שעה או ליום שלם — סטודיואים לצילום, מתחמי אימונים, וילות ומקומות בוטיק לאירועים.
           </p>
 
-          {/* Floating Smart Search Capsule */}
+          {/* Floating Smart Search Capsule.
+              NOTE: there is deliberately no date picker here. The old
+              "מתי וכמה זמן?" block was static text that did nothing when
+              clicked; the search page has no date filter, so a dead picker
+              was removed instead of faking one. */}
           <div className="w-full max-w-4xl rounded-3xl sm:rounded-full p-2 flex flex-col md:flex-row items-stretch md:items-center gap-1 shadow-2xl"
           style={{ background: 'var(--brand-surface)' }}>
             <div className="flex-1 px-4 py-2 flex items-center gap-3 rounded-full transition-colors">
@@ -120,16 +138,6 @@ export default function Home() {
                   <option value="">תל אביב, הרצליה, שרון...</option>
                   {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
-              </div>
-            </div>
-            <div className="hidden md:block w-px h-8 my-auto" style={{ background: 'var(--brand-border)' }} />
-            <div className="hidden md:flex flex-1 px-4 py-2 items-center gap-3 rounded-full">
-              <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: '#F4F7EF', color: 'var(--brand-primary)' }}>
-                <CalendarDays size={18} />
-              </div>
-              <div className="flex flex-col min-w-0 text-right">
-                <span className="text-xs" style={{ color: 'var(--brand-muted-foreground)' }}>מתי וכמה זמן?</span>
-                <span className="font-semibold truncate" style={{ color: 'var(--brand-text)', fontSize: 15 }}>בחרו תאריך ושעות</span>
               </div>
             </div>
             <button onClick={() => handleSearch()} className="if-btn-primary flex items-center justify-center gap-2 shrink-0" style={{ minHeight: 52, borderRadius: 999 }}>
@@ -196,7 +204,7 @@ export default function Home() {
 
       {/* Spaces Sections */}
       <div className="max-w-5xl mx-auto px-4 mt-10 space-y-14 mb-14">
-        {spaces.length > 0 &&
+        {popularSpaces.length > 0 &&
         <section>
             <div className="flex items-end justify-between mb-6">
               <div>
@@ -209,7 +217,7 @@ export default function Home() {
               </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {spaces.slice(0, 6).map((s) =>
+              {popularSpaces.map((s) =>
             <SpaceCard key={s.id} space={s} user={user} />
             )}
             </div>
@@ -330,6 +338,25 @@ export default function Home() {
           </section>
         }
       </div>
+
+      {/* Hourly rental — shared copy with the bot snapshot (see seoContent.js) */}
+      <section className="max-w-5xl mx-auto px-4 mb-14">
+        <h2 className="font-heading font-bold text-3xl mb-4">{HOME_HOURLY_RENTAL.heading}</h2>
+        {HOME_HOURLY_RENTAL.paragraphs.map((p) => (
+          <p key={p.slice(0, 24)} className="mb-3" style={{ color: 'var(--brand-muted-foreground)' }}>{p}</p>
+        ))}
+        <nav className="flex flex-wrap gap-2 mt-4">
+          {HOME_HOURLY_RENTAL.categoryKeys.map((key) => (
+            <Link
+              key={key}
+              to={`/search?category=${key}`}
+              className="text-sm font-semibold px-3 py-1.5 rounded-full"
+              style={{ background: 'var(--brand-muted)', color: 'var(--brand-text)' }}>
+              {CATEGORIES[key]?.label || key} להשכרה לפי שעה
+            </Link>
+          ))}
+        </nav>
+      </section>
 
       {/* Space Request CTA */}
       <section className="max-w-5xl mx-auto px-4 mb-10">

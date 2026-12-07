@@ -22,6 +22,14 @@ export default function BookingPanel({ space, user }) {
   const hours = startTime && endTime ? calculateHours(startTime, endTime) : 0;
   const pricing = hours > 0 ? calculateBookingPrice(hourlyPrice, hours) : null;
   const isValid = activity && date && startTime && endTime && hours >= minHours && guests > 0;
+  // Tell the user exactly what is still missing instead of leaving the
+  // button disabled with no explanation.
+  const missing = [];
+  if (!activity) missing.push('פעילות');
+  if (!date) missing.push('תאריך');
+  if (!startTime || !endTime) missing.push('שעות');
+  if (hours > 0 && hours < minHours) missing.push(`מינימום ${minHours} שעות`);
+  if (!guests || guests < 1) missing.push('מספר אורחים');
 
   const handleBook = async () => {
     if (!user) {
@@ -155,6 +163,12 @@ export default function BookingPanel({ space, user }) {
         </div>
       )}
 
+      {space.instant_booking && (
+        <p className="text-xs mb-3" style={{ color: 'var(--brand-muted-foreground)' }}>
+          הזמנה מיידית: ההזמנה תאושר מיד עם השליחה. התשלום עדיין מתבצע ישירות מול בעל המקום, לא דרך האתר.
+        </p>
+      )}
+
       <button
         onClick={handleBook}
         disabled={!isValid || submitting}
@@ -162,6 +176,12 @@ export default function BookingPanel({ space, user }) {
       >
         <span>{submitting ? 'שולח...' : space.instant_booking ? 'הזמנה מיידית' : 'שליחת בקשת הזמנה'}</span>
       </button>
+
+      {!isValid && !submitting && (
+        <p className="text-xs text-center mt-2" style={{ color: 'var(--brand-muted-foreground)' }}>
+          כדי להמשיך בחרו: {missing.join(' · ')}
+        </p>
+      )}
 
       <p className="text-xs text-center mt-3" style={{ color: 'var(--brand-muted-foreground)' }}>
         PopSpot הוא פלטפורמת פרסום בלבד — התשלום מתבצע ישירות מול בעל המקום, תאמו את הפרטים בהודעות לאחר אישור ההזמנה

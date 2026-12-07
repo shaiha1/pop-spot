@@ -2,10 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Search, SlidersHorizontal, X, Map as MapIcon, List as ListIcon } from 'lucide-react';
 import { CATEGORIES, CITIES } from '@/lib/constants';
+import { getDemoSpace } from '@/lib/demoSpaces';
 import { getSearchLandingCopy } from '@/lib/seoContent';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import SpaceCard from '@/components/spaces/SpaceCard';
 import SearchMap from '@/components/spaces/SearchMap';
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'החדשים ביותר' },
+  { value: 'price_asc', label: 'מחיר: מהנמוך לגבוה' },
+  { value: 'price_desc', label: 'מחיר: מהגבוה לנמוך' },
+  { value: 'guests_desc', label: 'תפוסה: מהגדולה לקטנה' },
+];
 
 export default function SearchPage() {
   const [user, setUser] = useState(null);
@@ -19,8 +27,9 @@ export default function SearchPage() {
   const [city, setCity] = useState(params.get('city') || '');
   const [category, setCategory] = useState(params.get('category') || '');
   const [query, setQuery] = useState(params.get('q') || '');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [minGuests, setMinGuests] = useState('');
+  const [maxPrice, setMaxPrice] = useState(params.get('maxPrice') || '');
+  const [minGuests, setMinGuests] = useState(params.get('minGuests') || '');
+  const [sort, setSort] = useState(params.get('sort') || 'newest');
   const [fallbackSpaces, setFallbackSpaces] = useState([]);
   const [fallbackLabel, setFallbackLabel] = useState('');
 
@@ -35,6 +44,20 @@ export default function SearchPage() {
     doSearch();
   }, [city, category]);
 
+  // Keep the URL in sync with the active filters, so a search can be
+  // shared, bookmarked and restored from a link.
+  useEffect(() => {
+    const p = new URLSearchParams();
+    if (city) p.set('city', city);
+    if (category) p.set('category', category);
+    if (query) p.set('q', query);
+    if (maxPrice) p.set('maxPrice', maxPrice);
+    if (minGuests) p.set('minGuests', minGuests);
+    if (sort && sort !== 'newest') p.set('sort', sort);
+    const qs = p.toString();
+    window.history.replaceState(null, '', qs ? `/search?${qs}` : '/search');
+  }, [city, category, query, maxPrice, minGuests, sort]);
+
   const doSearch = async () => {
     setLoading(true);
     const filter = { status: 'active' };
@@ -45,14 +68,14 @@ export default function SearchPage() {
     let filtered = results;
     if (query) {
       const q = query.toLowerCase();
-      filtered = filtered.filter(s =>
-        s.title?.toLowerCase().includes(q) ||
-        s.description?.toLowerCase().includes(q) ||
-        s.city?.toLowerCase().includes(q)
-      );
+      filtered = filtered.filter(s => {
+        const demo = getDemoSpace(s);
+        return [demo?.title || s.title, demo?.description || s.description, s.city]
+          .some((value) => value?.toLowerCase().includes(q));
+      });
     }
     if (maxPrice) {
-      filtered = filtered.filter(s => (s.starting_price || 0) <= Number(maxPrice));
+      filtered = filtered.filter(s => !getDemoSpace(s) && (s.starting_price || 0) <= Number(maxPrice));
     }
     if (minGuests) {
       filtered = filtered.filter(s => (s.max_guests || 0) >= Number(minGuests));
@@ -100,9 +123,19 @@ export default function SearchPage() {
     setQuery('');
     setMaxPrice('');
     setMinGuests('');
+    setSort('newest');
   };
 
   const activeFilterCount = [city, category, query, maxPrice, minGuests].filter(Boolean).length;
+
+  const sortedSpaces = [...spaces].sort((a, b) => {
+    const demoOrder = Number(Boolean(getDemoSpace(a))) - Number(Boolean(getDemoSpace(b)));
+    if (demoOrder) return demoOrder;
+    if (sort === 'price_asc') return (a.starting_price || 0) - (b.starting_price || 0);
+    if (sort === 'price_desc') return (b.starting_price || 0) - (a.starting_price || 0);
+    if (sort === 'guests_desc') return (b.max_guests || 0) - (a.max_guests || 0);
+    return 0; // newest — the server already returns -created_date order
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
@@ -111,6 +144,9 @@ export default function SearchPage() {
         <div className="mb-6">
           <h1 className="font-heading font-bold text-2xl mb-1">{landingCopy.title.replace(' | PopSpot', '')}</h1>
           <p style={{ color: 'var(--brand-muted-foreground)' }}>{landingCopy.intro}</p>
+          {landingCopy.details && (
+            <p className="text-sm mt-2" style={{ color: 'var(--brand-muted-foreground)' }}>{landingCopy.details}</p>
+          )}
         </div>
       )}
 
@@ -225,11 +261,17 @@ export default function SearchPage() {
         ))}
       </div>
 
-      {/* Results count */}
-      <div className="mb-4">
+      {/* Results */}
+      <div className="mb-4 flex items-center justify-between gap-3 flex-wrap">
         <p className="text-sm" style={{ color: 'var(--brand-muted-foreground)' }}>
           {loading ? 'מחפש...' : `${spaces.length} תוצאות`}
         </p>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          מיון:
+          <select value={sort} onChange={e => setSort(e.target.value)} className="if-field-input" style={{ minHeight: 40, width: 'auto' }}>
+            {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
       </div>
 
       {/* Results: list + map split on desktop, toggled single view on mobile */}
@@ -258,7 +300,7 @@ export default function SearchPage() {
             </>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {spaces.map(s => (
+              {sortedSpaces.map(s => (
                 <div
                   key={s.id}
                   onMouseEnter={() => setHoveredId(s.id)}
@@ -283,7 +325,7 @@ export default function SearchPage() {
           style={{ height: 'calc(100vh - 160px)', position: 'sticky', top: 90 }}
         >
           {!loading && (
-            <SearchMap spaces={spaces.length > 0 ? spaces : fallbackSpaces} activeId={hoveredId} onMarkerHover={setHoveredId} />
+            <SearchMap spaces={sortedSpaces.length > 0 ? sortedSpaces : fallbackSpaces} activeId={hoveredId} onMarkerHover={setHoveredId} />
           )}
         </div>
       </div>

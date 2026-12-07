@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Star, Users, Heart, Zap, MapPin, ChevronLeft, ChevronRight, Clock, Shield, BadgeCheck } from 'lucide-react';
 import { Image } from '@/components/ui/image';
 import { ACTIVITIES, AMENITIES, CANCELLATION_POLICIES, DAYS_HE, CATEGORIES, PRICING_UNITS } from '@/lib/constants';
 import { formatPrice } from '@/lib/pricing';
+import { DEMO_NOTICE, getDemoSpace, withDemoPhotography } from '@/lib/demoSpaces';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import BookingPanel from '@/components/booking/BookingPanel';
 import ReviewsList from '@/components/spaces/ReviewsList';
@@ -21,7 +22,8 @@ export default function SpaceDetail() {
   const [favId, setFavId] = useState(null);
   const [hostVerified, setHostVerified] = useState(false);
 
-  useDocumentMeta(space ? {
+  const demo = getDemoSpace(space) || getDemoSpace(slug);
+  useDocumentMeta(demo ? { title: `${demo.title} – מודעה לדוגמה | PopSpot`, description: DEMO_NOTICE, noindex: true } : space ? {
     title: `${space.title} להשכרה לפי שעה ב${space.city} | PopSpot`,
     description: (space.description || '').slice(0, 300),
     image: space.images?.[0],
@@ -41,6 +43,10 @@ export default function SpaceDetail() {
     ]).then(([s, u]) => {
       setSpace(s);
       setUser(u);
+      setHostVerified(false);
+      setIsFav(false);
+      setFavId(null);
+      if (getDemoSpace(s)) return;
       if (s.host_id) {
         base44.entities.User.get(s.host_id)
           .then(host => setHostVerified(!!host?.is_verified_host))
@@ -78,9 +84,27 @@ export default function SpaceDetail() {
 
   if (!space) return null;
 
+  const demoImage = demo ? withDemoPhotography(space).images?.[0] : null;
+  if (demo) return (
+    <article className="max-w-3xl mx-auto px-4 py-8 space-y-4">
+      <p className="rounded-lg border px-4 py-3 font-bold" role="note">{DEMO_NOTICE}</p>
+      <h1 className="text-3xl font-bold">{demo.title}</h1>
+      {demoImage && <Image src={demoImage} alt="תצלום להמחשה בלבד" className="w-full aspect-video object-cover rounded-lg" />}
+      <p>{demo.description}</p>
+      <Link className="underline font-semibold" to={`/search?category=${encodeURIComponent(space.category)}`}>לחיפוש מקומות בקטגוריה</Link>
+    </article>
+  );
+
   const images = space.images || [];
   const nextImage = () => setCurrentImage(i => (i + 1) % images.length);
   const prevImage = () => setCurrentImage(i => (i - 1 + images.length) % images.length);
+  // Capacity is per-activity: the header shows the highest per-activity
+  // capacity, matching the card and the per-activity pricing table below.
+  const activityGuests = (space.activity_pricing || [])
+    .map((p) => p.max_guests).filter((n) => n > 0);
+  const maxGuests = activityGuests.length
+    ? Math.max(...activityGuests)
+    : space.max_guests;
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6">
@@ -132,7 +156,7 @@ export default function SpaceDetail() {
                 </span>
               )}
               <span className="flex items-center gap-1" style={{ color: 'var(--brand-muted-foreground)' }}>
-                <Users size={16} /> עד {space.max_guests} אנשים
+                <Users size={16} /> עד {maxGuests} אנשים
               </span>
               {space.category && CATEGORIES[space.category] && (
                 <span className="if-badge-neutral">{CATEGORIES[space.category].emoji} {CATEGORIES[space.category].label}</span>
@@ -155,7 +179,9 @@ export default function SpaceDetail() {
             )}
           </div>
 
-          {/* Description */}
+          {/* Description — rendered in full; the truncated descriptions
+              seen on the live site live in the database rows, not here.
+              See supabase/fix_truncated_descriptions.sql. */}
           <div>
             <h2 className="font-bold text-xl mb-3">על המקום</h2>
             <p style={{ color: 'var(--brand-text)', whiteSpace: 'pre-line' }}>{space.description}</p>
@@ -180,6 +206,9 @@ export default function SpaceDetail() {
           {space.activity_pricing?.length > 0 && (
             <div>
               <h2 className="font-bold text-xl mb-3">מחיר לפי שימוש</h2>
+              <p className="text-sm mb-2" style={{ color: 'var(--brand-muted-foreground)' }}>
+                המחיר והתפוסה משתנים לפי סוג הפעילות — המחיר בכרטיס המקום הוא המחיר הנמוך ביותר מבין הפעילויות.
+              </p>
               <div className="space-y-2">
                 {space.activity_pricing.map((ap, i) => {
                   const unit = PRICING_UNITS[ap.pricing_unit || 'hour'];
