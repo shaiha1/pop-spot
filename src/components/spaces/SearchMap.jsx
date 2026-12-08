@@ -4,6 +4,10 @@ import { GoogleMap, OverlayView, useJsApiLoader } from '@react-google-maps/api';
 import { CITY_COORDS, ISRAEL_MAP_CENTER, ISRAEL_MAP_DEFAULT_ZOOM } from '@/lib/constants';
 
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+// Google defaults new projects to the vector map renderer, which renders
+// nothing but a grey box unless a Map ID is supplied — see
+// https://console.cloud.google.com/google/maps-apis/map-ids
+const GOOGLE_MAPS_MAP_ID = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID;
 
 // A small jitter so spaces that only have a city-level fallback position
 // (no precise lat/lng yet) don't all stack on the exact same pixel.
@@ -139,7 +143,7 @@ export default function SearchMap({ spaces, activeId, onMarkerHover }) {
         zoom={ISRAEL_MAP_DEFAULT_ZOOM}
         onLoad={onLoad}
         options={{
-          styles: MAP_STYLES,
+          ...(GOOGLE_MAPS_MAP_ID ? { mapId: GOOGLE_MAPS_MAP_ID } : { styles: MAP_STYLES }),
           disableDefaultUI: true,
           zoomControl: true,
           clickableIcons: false,
