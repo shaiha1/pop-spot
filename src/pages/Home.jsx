@@ -78,8 +78,9 @@ export default function Home() {
     <div dir="rtl">
       {/* Hero Section */}
       <section className="relative overflow-hidden pt-10 pb-16" style={{ background: 'var(--brand-primary)' }}>
-        <img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?q=80&w=2000&auto=format&fit=crop"
-        alt="" className="absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-overlay pointer-events-none" />
+        <img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?q=70&w=1600&auto=format&fit=crop"
+        alt="" loading="eager" fetchPriority="high" decoding="async"
+        className="absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-overlay pointer-events-none" />
         <div className="absolute -top-32 right-1/4 w-96 h-96 rounded-full pointer-events-none" style={{ background: 'var(--brand-emerald-vibrant)', opacity: 0.25, filter: 'blur(90px)' }} />
         <div className="absolute -bottom-24 left-10 w-80 h-80 rounded-full pointer-events-none" style={{ background: 'var(--brand-gold)', opacity: 0.15, filter: 'blur(90px)' }} />
 

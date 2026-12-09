@@ -11,6 +11,20 @@ function setMetaTag(attr, key, content) {
   tag.setAttribute('content', content);
 }
 
+function setCanonicalLink(href) {
+  let tag = document.querySelector('link[rel="canonical"]');
+  if (!href) {
+    if (tag) tag.remove();
+    return;
+  }
+  if (!tag) {
+    tag = document.createElement('link');
+    tag.setAttribute('rel', 'canonical');
+    document.head.appendChild(tag);
+  }
+  tag.setAttribute('href', href);
+}
+
 /**
  * Sets the document title + meta description (+ optional OG tags and
  * robots directive) for the current route. This is a plain Vite SPA with
@@ -18,7 +32,7 @@ function setMetaTag(attr, key, content) {
  * would keep showing index.html's static tags in the browser tab and to
  * any crawler that does execute JS.
  */
-export function useDocumentMeta({ title, description, image, noindex } = {}) {
+export function useDocumentMeta({ title, description, image, noindex, canonical } = {}) {
   useEffect(() => {
     const prevTitle = document.title;
     if (title) document.title = title;
@@ -27,9 +41,10 @@ export function useDocumentMeta({ title, description, image, noindex } = {}) {
     setMetaTag('property', 'og:description', description);
     if (image) setMetaTag('property', 'og:image', image);
     setMetaTag('name', 'robots', noindex ? 'noindex, nofollow' : 'index, follow');
+    setCanonicalLink(canonical || (!noindex ? window.location.origin + window.location.pathname : null));
 
     return () => {
       document.title = prevTitle;
     };
-  }, [title, description, image, noindex]);
+  }, [title, description, image, noindex, canonical]);
 }

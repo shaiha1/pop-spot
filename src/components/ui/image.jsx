@@ -131,6 +131,8 @@ const Image = React.forwardRef(
     }
 
     const imageProps = {
+      loading: "lazy",
+      decoding: "async",
       ...props,
       onError: handleError,
     }

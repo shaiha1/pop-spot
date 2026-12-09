@@ -69,7 +69,7 @@ ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}" />` : ''}
 <meta property="og:description" content="${escapeHtml(description)}" />
 ${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}" />` : ''}
 ${canonical ? `<meta property="og:url" content="${escapeHtml(canonical)}" />` : ''}
-${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ''}
+${(Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []).map((block) => `<script type="application/ld+json">${JSON.stringify(block)}</script>`).join('\n')}
 </head>
 <body>
 ${bodyHtml}
@@ -161,14 +161,23 @@ async function renderHomeSnapshot(origin) {
   const title = 'POPSPOT | השכרת מקומות לפי שעה';
   const description = 'השכרת מקומות לפי שעה בישראל — מצאו והזמינו סטודיו, בריכה פרטית, אולם אירועים, וילה או גג לפי שעה או ליום. מחיר שקוף לשעה, בלי התחייבות חודשית.';
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: 'PopSpot',
-    url: origin + '/',
-    inLanguage: 'he',
-    description,
-  };
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'PopSpot',
+      url: origin + '/',
+      inLanguage: 'he',
+      description,
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: 'PopSpot',
+      url: origin + '/',
+      logo: `${origin}/vite.svg`,
+    },
+  ];
 
   const byCombo = new Map();
   for (const s of spaces) {
