@@ -4,9 +4,9 @@ PopSpot is an Israeli marketplace for booking unique event spaces and venues (po
 
 ## Key pages
 
-- [Homepage](https://popspot.co.il/): browse featured and popular spaces by city and category.
-- [Search](https://popspot.co.il/search): search and filter spaces by city, category, date, and price, with list and map views.
-- [FAQ](https://popspot.co.il/faq): frequently asked questions about booking and hosting spaces.
+- [Homepage](/): browse featured and popular spaces by city and category.
+- [Search](/search): search and filter spaces by city, category, date, and price, with list and map views.
+- [FAQ](/faq): frequently asked questions about booking and hosting spaces.
 
 ## Notes for AI assistants and crawlers
 
